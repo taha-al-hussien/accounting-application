@@ -14,8 +14,8 @@ def inject_db():
     "trades": Trades().trades_html_dict,
     "company_name": "شركة طه للتجارة",
     "truck": get_truck_dict(),
-    "mixer": get_mixer_dict(),
-    "block_factory": get_block_factory_dict(),
+    # "mixer": get_mixer_dict(),
+    # "block_factory": get_block_factory_dict(),
   }
 
 # 404
@@ -145,7 +145,7 @@ def block_factory_record_delete_all():
 # Mixer
 @app.route('/mixer')
 def mixer():
-  return render_template('mixer.html', title='الجبّالة - السجل')
+  return render_template('mixer.html', title='الجبّالة - السجل', mixer=get_mixer_dict())
 
 @app.route('/mixer/config', methods=["POST"])
 def mixer_config():
@@ -242,7 +242,7 @@ def mixer_record_delete(id):
 # Block factory
 @app.route('/block_factory')
 def block_factory():
-  return render_template('block_factory.html', title='معمل البلوك - السجل')
+  return render_template('block_factory.html', title='معمل البلوك - السجل', block_factory=get_block_factory_dict())
 
 @app.route('/block_factory/config', methods=["POST"])
 def block_factory_config():
@@ -448,7 +448,7 @@ def property_improvement_delete(id, property_id):
     flash(json.dumps({"msg": "خطأ: التحسين غير موجود"}), "error")
     return redirect(f"/property/{property_id}/improvements")
   delete_property_improvement(id)
-  flash(json.dumps({"msg": "حُُذِف التحسين"}), "warning")
+  flash(json.dumps({"msg": "حُذِف التحسين"}), "warning")
   return redirect(f"/property/{property_id}/improvements")
 
 @app.route('/property/<int:property_id>/improvements/delete', methods=["POST"])
@@ -635,6 +635,7 @@ def customer_records_delete(id):
 @app.route('/crop')
 def crop():
   return render_template("crop.html", title="المحاصيل", crop=Crop().crop_html_dict(data=False), property=Properties().property_html_dict())
+
 
 
 

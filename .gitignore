@@ -2,3 +2,5 @@ venv/
 __pycache__/
 db_test.py
 app.db
+app.db.bak
+test.py

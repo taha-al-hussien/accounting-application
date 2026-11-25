@@ -288,7 +288,6 @@ class Crop(CropLot):
 
     
   
-# print(Crop().crop_html_dict()['base'])
 
 
 
@@ -333,7 +332,7 @@ class Crop(CropLot):
 
 
 
-# ===== Customers ===== 
+# ===== Trades ===== 
 class Trades(Properties, Customers, Crop):
   def __init__(self):
     Properties.__init__(self)
