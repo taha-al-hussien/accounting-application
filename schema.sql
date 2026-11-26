@@ -5,14 +5,24 @@
 -- MONEY columns are integer cents (x100). Quantities and weights are NOT scaled.
 -- FLOATING NUMBERE => add two zereos as the floating numberes like 1.45 is 145, 20 is 2000
 -- CURRENT_TIMESTAMP => UTC +0 Time zone2026-11-25 13:34:58
+
+-- ===== 0. App Options =====
+CREATE TABLE IF NOT EXISTS app_options (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id = 1),
+    trader_name   TEXT NOT NULL,
+    starting_base INTEGER NOT NULL CHECK (starting_base > 0), -- FLOATING NUMBERE
+    created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ===== 1. Truck =====
 CREATE TABLE IF NOT EXISTS truck (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    id             INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id = 1),
     name           TEXT NOT NULL,
     purchase_price INTEGER NOT NULL CHECK (purchase_price > 0), -- FLOATING NUMBERE
     notes          TEXT,
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
 CREATE TABLE IF NOT EXISTS truck_profit (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     truck_id   INTEGER NOT NULL REFERENCES truck(id),
@@ -24,7 +34,7 @@ CREATE TABLE IF NOT EXISTS truck_profit (
 
 -- ===== 2. Concrete mixer (gabalah) =====
 CREATE TABLE IF NOT EXISTS mixer (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    id             INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id = 1),
     name           TEXT NOT NULL,
     purchase_price INTEGER NOT NULL CHECK (purchase_price > 0), -- FLOATING NUMBERE
     notes          TEXT,
@@ -41,7 +51,7 @@ CREATE TABLE IF NOT EXISTS mixer_profit (
 
 -- ===== 3. Block factory =====
 CREATE TABLE IF NOT EXISTS block_factory (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    id             INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id = 1),
     name           TEXT NOT NULL,
     purchase_price INTEGER NOT NULL CHECK (purchase_price > 0), -- FLOATING NUMBERE
     notes          TEXT,
