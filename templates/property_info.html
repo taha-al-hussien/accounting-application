@@ -3,7 +3,6 @@
 
 {% set total_cost = property['buy_price'] + property['cost'] %}
 {% set sold = property['sell_price'] is not none %}
-{% set has_coords = property['latitude'] is not none and property['longitude'] is not none %}
 {% set diff = (property['sell_price'] - total_cost) if sold else 0 %}
 
 <!-- Page title -->
@@ -51,7 +50,7 @@
           <div class="col-auto"><span class="avatar bg-purple-lt"><i class="ti ti-wallet fs-2"></i></span></div>
           <div class="col">
             <div class="text-secondary">رأس المال <span class="small">(شراء + تحسينات)</span></div>
-            <div class="h3 mb-0"><span dir="ltr">{{ '{:,.2f}'.format(total_cost) }}</span>$</div>
+            <div class="h3 mb-0"><span dir="ltr">{{ total_cost | money }}</span>$</div>
           </div>
         </div>
       </div>
@@ -198,34 +197,76 @@
     </div>
   </div>
 
-  <!-- Map -->
-  <div class="col-lg-6">
+  <!-- Improvments Records -->
+  <div class="col-12">
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title"><i class="ti ti-map-pin me-1"></i>الموقع</h3>
-        {% if has_coords %}
-        <div class="card-actions">
-          <a href="https://www.google.com/maps/@?api=1&map_action=map&center={{ property['latitude'] }},{{ property['longitude'] }}&zoom=18&basemap=satellite"
-            {# <a href="https://www.google.com/maps?q={{ property['latitude'] }},{{ property['longitude'] }}" #}
-            target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
-            <i class="ti ti-brand-google-maps me-1"></i>فتح في خرائط جوجل
-          </a>
-        </div>
-        {% endif %}
+        <h3 class="card-title"><i class="ti ti-list-details me-1"></i>سجل التحسينات ({{ property_improvements | length }})</h3>
       </div>
+      {% if property_improvements %}
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table table-hover">
+          <thead>
+            <tr>
+              <th class="w-1">#</th>
+              <th>التحسين</th>
+              <th>التكلفة</th>
+              <th>تاريخ التحسين</th>
+              <th>ملاحظات</th>
+              <th class="w-1"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in property_improvements | sort(attribute='id', reverse=True) %}
+            <tr>
+              <td><span class="badge bg-secondary-lt">{{ r['id'] }}</span></td>
 
-      {% if has_coords %}
-      <div id="mapBox" class="d-flex align-items-center justify-content-center bg-body-secondary" style="height: 340px;"
-        data-lat="{{ property['latitude'] }}" data-lng="{{ property['longitude'] }}">
-        <div class="text-secondary"><span class="spinner-border spinner-border-sm me-2"></span>جارٍ تحميل الخريطة…</div>
-      </div>
-      <div class="card-footer text-secondary small" dir="ltr">{{ property['latitude'] }}, {{ property['longitude'] }}
+              <td>
+                <div class="fw-semibold">{{ r['description'] or 'بدون وصف' }}</div>
+              </td>
+
+              <td class="text-nowrap"><span dir="ltr">{{ '{:,.2f}'.format(r['cost']) }}$</span></td>
+
+              <td>
+                {% if r['improve_date'] %}
+                <div class="text-secondary small"><i class="ti ti-calendar me-1"></i>{{ r['improve_date'] }}</div>
+                {% else %}
+                <span class="text-secondary">—</span>
+                {% endif %}
+              </td>
+
+              <td class="text-secondary text-truncate" style="max-width: 180px;" title="{{ r['notes'] or '' }}">
+                {{ r['notes'] or '—' }}
+              </td>
+
+              <td class="text-nowrap">
+                <button class="btn btn-icon btn-ghost-secondary fs-2" title="تعديل" data-bs-toggle="modal"
+                  data-bs-target="#recordModal" data-id="{{ r['id'] }}" data-month="{{ r['improve_date'] or '' }}"
+                  data-cost="{{ r['cost'] }}" data-description="{{ r['description'] or '' }}"
+                  data-notes="{{ r['notes'] or '' }}" onclick="openEdit(this)">
+                  <i class="ti ti-pencil"></i>
+                </button>
+                <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
+                  data-bs-target="#deleteModal" data-id="{{ r['id'] }}" data-description="{{ r['description'] or '' }}"
+                  onclick="openDelete(this)">
+                  <i class="ti ti-trash"></i>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
       {% else %}
       <div class="empty">
-        <div class="empty-icon"><i class="ti ti-map-off fs-1"></i></div>
-        <p class="empty-title">لم تُحدَّد إحداثيات هذا العقار</p>
-        <p class="empty-subtitle text-secondary">أضف خط الطول وخط العرض من زر التعديل ليظهر الموقع على الخريطة.</p>
+        <div class="empty-icon"><i class="ti ti-mood-empty fs-1"></i></div>
+        <p class="empty-title">لا توجد سجلات بعد</p>
+        <p class="empty-subtitle text-secondary">ابدأ بإضافة أول تحسين</p>
+        <div class="empty-action">
+          <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#recordModal" onclick="openAdd()">
+            <i class="ti ti-plus me-1"></i>إضافة تحسين
+          </button>
+        </div>
       </div>
       {% endif %}
     </div>

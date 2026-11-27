@@ -2,21 +2,24 @@ from flask import Flask, render_template, request, redirect, flash
 from dicts import *
 from db_write import *
 from classes import *
+from check_date import *
 import json
 app = Flask(__name__)
 app.secret_key = "wooooooohoooooo"
-app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 3600
+# app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 3600
 # Context
 @app.context_processor
 def inject_db():
-  
-  return {
-    "trades": Trades().trades_html_dict,
-    "company_name": "شركة طه للتجارة",
-    "truck": get_truck_dict(),
-    # "mixer": get_mixer_dict(),
-    # "block_factory": get_block_factory_dict(),
-  }
+  return { "app": App().app_html_dict }
+
+# Fillter money from cents to dollars
+@app.template_filter('money')
+def money_filter(cents):
+  return f'{cents / 100:.2f}'
+
+@app.template_filter('money.comma')
+def money_filter(cents):
+  return f'{cents / 100:,.2f}'
 
 # 404
 @app.errorhandler(404)
@@ -26,27 +29,47 @@ def page_not_found(error):
 # Root
 @app.route('/')
 def root():
-  return render_template('dashbord.html', title='شركة عمار للتجارة')
+  return render_template('dashbord.html')
+
+@app.route('/app/config', methods=["POST"])
+def config_app():
+  args = dict(request.form)
+  try:
+    _ = float(args['starting_base'])
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: قيمة رأس المال الابتدائي غير صحيحة"}), "error")
+    return redirect("/")
+  if not args.get('trader_name', '').strip():
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون اسم التاجر فارغا"}), "error")
+    return redirect("/")
+  if get_app_options():
+    flash(json.dumps({"msg": "خطأ: تمت اضافة إعدادات التطبيق مسبقا"}), "error")
+    return redirect("/")
+  app_config(args)
+  flash(json.dumps({"msg": "أُضيفت الإعدادات"}), "success")
+  return redirect("/")
 
 # Truck
 @app.route('/truck')
 def truck():
-  return render_template('truck.html', title='القاطرة - السجل', truck=get_truck_dict())
+  return render_template('truck.html', title='القاطرة - السجل')
 
 @app.route('/truck/config', methods=["POST"])
 def truck_config():
   args = dict(request.form)
   try:
-    args["purchase_price"] = int(args['purchase_price'])
+    _ = float(args['purchase_price'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: سعر شراء القاطرة قيمته غير صحيحة"}), "error")
-    return redirect("/truck")
-  if not args.get('name', '').strip():
-    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون الاسم فارغا"}), "error")
     return redirect("/truck")
   if is_truck():
     flash(json.dumps({"msg": "خطأ: تمت اضافة القاطرة مسبقا"}), "error")
     return redirect("/truck")
+  
+  if not float(args["purchase_price"]) > 0:
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون سعر الشراء سالباً"}), "error")
+    return redirect("/truck")
+  
   post_truck_config(args)
   flash(json.dumps({"msg": "أُضيفت القاطرة"}), "success")
   return redirect("/truck")
@@ -62,6 +85,9 @@ def truck_edit():
   if not is_truck():
     flash(json.dumps({"msg": "خطأ: لا توجد شاحنة بعد"}), "error")
     return redirect("/truck")
+  if not float(args["purchase_price"]) > 0:
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون سعر الشراء سالباً"}), "error")
+    return redirect("/truck")
   post_truck_edit(args)
   flash(json.dumps({"msg": "عُدلت القاطرة"}), "success")
   return redirect("/truck")
@@ -73,12 +99,18 @@ def truck_record_add():
     flash(json.dumps({"msg": "خطأ: لا توجد شاحنة بعد"}), "error")
     return redirect("/truck")
   try:
-    args["amount"] = int(args['amount'])
+    _ = float(args['amount'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة غير صحيحة"}), "error")
     return redirect("/truck")
   if not args.get('month_year', '').strip():
     flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون التاريخ فارغا"}), "error")
+    return redirect("/truck")
+  if not is_month(args['month_year']):
+    flash(json.dumps({"msg": "خطأ: تاريخ غير صحيح"}), "error")
+    return redirect("/truck")
+  if is_truck_profit_record({"month_year": args['month_year']}):
+    flash(json.dumps({"msg": f"سجل الشهر {args['month_year']} موجود مسبقاً"}), "error")
     return redirect("/truck")
   add_truck_profit(args)
   flash(json.dumps({"msg": "أُضيفت الأرباح"}), "success")
@@ -92,20 +124,16 @@ def truck_record_edit(id):
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
     return redirect("/truck")
-  
-  if not is_truck_profit_reecord(id):
+  if not is_truck_profit_record({"id": id}):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/truck")
   args['id'] = id
   try:
-    args["amount"] = int(float(args['amount']))
+    _ = float(args['amount'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة غير صحيحة"}), "error")
     return redirect("/truck")
   
-  if not args.get('month_year', '').strip():
-    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون التاريخ فارغا"}), "error")
-    return redirect("/truck")
   edit_truck_profit(args)
   flash(json.dumps({"msg": "عُدٍّل السجل"}), "info")
   return redirect("/truck")
@@ -117,7 +145,7 @@ def truck_record_delete(id):
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
     return redirect("/truck")
-  if not is_truck_profit_reecord(id):
+  if not is_truck_profit_record({"id": id}):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/truck")
   delete_truck_profit(id)
@@ -130,28 +158,16 @@ def truck_record_delete_all():
   flash(json.dumps({"msg": "حُُذِفت جميع السجلّات"}), "warning")
   return redirect("/truck")
 
-@app.route('/mixer/records/delete', methods=["POST"])
-def mixer_record_delete_all():
-  delete_mixer_profit_all()
-  flash(json.dumps({"msg": "حُُذِفت جميع السجلّات"}), "warning")
-  return redirect("/mixer")
-
-@app.route('/block_factory/records/delete', methods=["POST"])
-def block_factory_record_delete_all():
-  delete_block_factory_profit_all()
-  flash(json.dumps({"msg": "حُُذِفت جميع السجلّات"}), "warning")
-  return redirect("/block_factory")
-
 # Mixer
 @app.route('/mixer')
 def mixer():
-  return render_template('mixer.html', title='الجبّالة - السجل', mixer=get_mixer_dict())
+  return render_template('mixer.html', title='الجبّالة - السجل')
 
 @app.route('/mixer/config', methods=["POST"])
 def mixer_config():
   args = dict(request.form)
   try:
-    args["purchase_price"] = int(float(args['purchase_price']))
+    _ = float(args['purchase_price'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: سعر شراء الجبّالة قيمته غير صحيحة"}), "error")
     return redirect("/mixer")
@@ -161,7 +177,9 @@ def mixer_config():
   if is_mixer():
     flash(json.dumps({"msg": "خطأ: تمت اضافة الجبالة مسبقا"}), "error")
     return redirect("/mixer")
-
+  if not float(args["purchase_price"]) > 0:
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون سعر الشراء سالباً"}), "error")
+    return redirect("/mixer")
   post_mixer_config(args)
   flash(json.dumps({"msg": "أُضيفت الجبّالة"}), "success")
   return redirect("/mixer")
@@ -170,12 +188,17 @@ def mixer_config():
 def mixer_edit():
   args = dict(request.form)
   try:
-    args["purchase_price"] = int(float(args['purchase_price']))
-  except (ValueError, TypeError, KeyError):
+    print(args['purchase_price'])
+    _ = float(args['purchase_price'])
+  except (ValueError, TypeError, KeyError) as e:
     flash(json.dumps({"msg": "خطأ: سعر شراء الجبّالة قيمته غير صحيحة"}), "error")
+    print(e)
     return redirect("/mixer")
   if not is_mixer():
     flash(json.dumps({"msg": "خطأ: لا توجد جبّالة بعد"}), "error")
+    return redirect("/mixer")
+  if not float(args["purchase_price"]) > 0:
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون سعر الشراء سالباً"}), "error")
     return redirect("/mixer")
   post_mixer_edit(args)
   flash(json.dumps({"msg": "عُدلت الجبّالة"}), "success")
@@ -186,14 +209,20 @@ def mixer_record_add():
   args = dict(request.form)
   if not is_mixer():
     flash(json.dumps({"msg": "خطأ: لا توجد شاحنة بعد"}), "error")
-    return redirect("/truck")
+    return redirect("/mixer")
   try:
-    args["amount"] = int(float(args['amount']))
+    _ = float(args['amount'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة غير صحيحة"}), "error")
     return redirect("/mixer")
   if not args.get('month_year', '').strip():
     flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون التاريخ فارغا"}), "error")
+    return redirect("/mixer")
+  if not is_month(args['month_year']):
+    flash(json.dumps({"msg": "خطأ: تاريخ غير صحيح"}), "error")
+    return redirect("/mixer")
+  if is_mixer_profit_record({"month_year": args['month_year']}):
+    flash(json.dumps({"msg": f"سجل الشهر {args['month_year']} موجود مسبقاً"}), "error")
     return redirect("/mixer")
   add_mixer_profit(args)
   flash(json.dumps({"msg": "أُضيفت الأرباح"}), "success")
@@ -207,20 +236,17 @@ def mixer_record_edit(id):
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
     return redirect("/mixer")
-  
-  if not is_mixer_profit_reecord(id):
+
+  if not is_mixer_profit_record({"id": id}):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/mixer")
   args['id'] = id
   try:
-    args["amount"] = int(float(args['amount']))
+    _ = float(args['amount'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة غير صحيحة"}), "error")
     return redirect("/mixer")
   
-  if not args.get('month_year', '').strip():
-    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون التاريخ فارغا"}), "error")
-    return redirect("/mixer")
   edit_mixer_profit(args)
   flash(json.dumps({"msg": "عُدٍّل السجل"}), "info")
   return redirect("/mixer")
@@ -232,23 +258,29 @@ def mixer_record_delete(id):
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
     return redirect("/mixer")
-  if not is_mixer_profit_reecord(id):
+  if not is_mixer_profit_record({"id": id}):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/mixer")
   delete_mixer_profit(id)
   flash(json.dumps({"msg": "حُُذِف السجل"}), "warning")
   return redirect("/mixer")
 
+@app.route('/mixer/records/delete', methods=["POST"])
+def mixer_record_delete_all():
+  delete_mixer_profit_all()
+  flash(json.dumps({"msg": "حُُذِفت جميع السجلّات"}), "warning")
+  return redirect("/mixer")
+
 # Block factory
 @app.route('/block_factory')
 def block_factory():
-  return render_template('block_factory.html', title='معمل البلوك - السجل', block_factory=get_block_factory_dict())
+  return render_template('block_factory.html', title='معمل البلوك - السجل')
 
 @app.route('/block_factory/config', methods=["POST"])
 def block_factory_config():
   args = dict(request.form)
   try:
-    args["purchase_price"] = int(float(args['purchase_price']))
+    _ = float(args['purchase_price'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: سعر شراء الجبّالة قيمته غير صحيحة"}), "error")
     return redirect("/block_factory")
@@ -258,6 +290,9 @@ def block_factory_config():
   if is_block_factory():
     flash(json.dumps({"msg": "خطأ: تمت اضافة معمل البلوك مسبقا"}), "error")
     return redirect("/block_factory")
+  if not float(args["purchase_price"]) > 0:
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون سعر الشراء سالباً"}), "error")
+    return redirect("/block_factory")
   post_block_factory_config(args)
   flash(json.dumps({"msg": "أُضيف معمل البلوك"}), "success")
   return redirect("/block_factory")
@@ -266,12 +301,15 @@ def block_factory_config():
 def block_factory_edit():
   args = dict(request.form)
   try:
-    args["purchase_price"] = int(float(args['purchase_price']))
+    _ = float(args['purchase_price'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: سعر شراء معمل البلوك قيمته غير صحيحة"}), "error")
     return redirect("/block_factory")
   if not is_block_factory():
     flash(json.dumps({"msg": "خطأ: لا يوجد معمل بلوك بعد"}), "error")
+    return redirect("/block_factory")
+  if not float(args["purchase_price"]) > 0:
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون سعر الشراء سالباً"}), "error")
     return redirect("/block_factory")
   post_block_factory_edit(args)
   flash(json.dumps({"msg": "عُدل معمل البلوك"}), "success")
@@ -282,14 +320,20 @@ def block_factory_record_add():
   args = dict(request.form)
   if not is_block_factory():
     flash(json.dumps({"msg": "خطأ: لا توجد شاحنة بعد"}), "error")
-    return redirect("/truck")
+    return redirect("/block_factory")
   try:
-    args["amount"] = int(float(args['amount']))
+    _ = float(args['amount'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة غير صحيحة"}), "error")
     return redirect("/block_factory")
   if not args.get('month_year', '').strip():
     flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون التاريخ فارغا"}), "error")
+    return redirect("/block_factory")
+  if not is_month(args['month_year']):
+    flash(json.dumps({"msg": "خطأ: تاريخ غير صحيح"}), "error")
+    return redirect("/block_factory")
+  if is_block_factory_profit_record({"month_year": args['month_year']}):
+    flash(json.dumps({"msg": f"سجل الشهر {args['month_year']} موجود مسبقاً"}), "error")
     return redirect("/block_factory")
   add_block_factory_profit(args)
   flash(json.dumps({"msg": "أُضيفت الأرباح"}), "success")
@@ -303,20 +347,17 @@ def block_factory_record_edit(id):
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
     return redirect("/block_factory")
-  
-  if not is_block_factory_profit_reecord(id):
+
+  if not is_block_factory_profit_record({"id": id}):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/block_factory")
   args['id'] = id
   try:
-    args["amount"] = int(float(args['amount']))
+    _ = float(args['amount'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة غير صحيحة"}), "error")
     return redirect("/block_factory")
-  
-  if not args.get('month_year', '').strip():
-    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون التاريخ فارغا"}), "error")
-    return redirect("/block_factory")
+
   edit_block_factory_profit(args)
   flash(json.dumps({"msg": "عُدٍّل السجل"}), "info")
   return redirect("/block_factory")
@@ -328,27 +369,37 @@ def block_factory_record_delete(id):
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
     return redirect("/block_factory")
-  if not is_block_factory_profit_reecord(id):
+  if not is_block_factory_profit_record({"id": id}):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/block_factory")
   delete_block_factory_profit(id)
   flash(json.dumps({"msg": "حُُذِف السجل"}), "warning")
   return redirect("/block_factory")
 
+@app.route('/block_factory/records/delete', methods=["POST"])
+def block_factory_record_delete_all():
+  delete_block_factory_profit_all()
+  flash(json.dumps({"msg": "حُُذِفت جميع السجلّات"}), "warning")
+  return redirect("/block_factory")
+
 @app.route('/property')
 def property():
-  return render_template('property.html', title="العقارات", property=Properties().property_html_dict())
+  return render_template('property.html', title="العقارات")
 
 @app.route('/property/add', methods=["POST"])
 def property_add():
   args = dict(request.form)
-  if not (args.get('discreption', '').strip() or args.get('address', '').strip() or args.get('buy_price', '').strip() or args.get('buy_date', '').strip() or args.get('seller_name', '').strip()):
-    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
+  print(args)
+  if not (args.get('descreption', '').strip() or args.get('address', '').strip() or args.get('buy_price', '').strip() or args.get('buy_date', '').strip() or args.get('seller_name', '').strip()):
+    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول"}), "error")
     return redirect("/property")
   try:
-    args["buy_price"] = float(args['buy_price'])
+    _ = float(args['buy_price'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة الشراء غير صحيحة"}), "error")
+    return redirect("/property")
+  if not is_date(args["buy_date"]):
+    flash(json.dumps({"msg": "خطأ: تاريخ الشراء غير صحيح"}), "error")
     return redirect("/property")
   add_property(args)
   flash(json.dumps({"msg": "أُضيف العقار"}), "success")
@@ -477,7 +528,7 @@ def property_edit(property_id):
     flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
     return redirect(f"/property")
   try:
-    args["buy_price"] = int(float(args['buy_price']))
+    args["buy_price"] = int(args['buy_price'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة الشراء غير صحيحة"}), "error")
     return redirect("/property")
@@ -508,7 +559,7 @@ def property_improvements_edit(property_id, id):
     flash(json.dumps({"msg": "خطأ: الرجاء ملء حميع الحقول"}), "error")
     return redirect(f"/property/{property_id}/improvements")
   try:
-    args["cost"] = int(float(args['cost']))
+    args["cost"] = int(args['cost'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة التكلفة غير صحيحة"}), "error")
     return redirect(f"/property/{property_id}/improvements")

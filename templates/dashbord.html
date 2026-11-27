@@ -2,27 +2,28 @@
 {% block trade %}
 <!-- Trades -->
 <div class="row row-deck row-cards">
-  {% for trade in trades['content'] %}
+  {% for t in app['content']['sections'] %}
+    {% set trade = app['content']['sections'][t] %}
     {% set is_error = trade['status'] == 'error' %}
     {% set is_customers = trade['url'] == '/customer' %}
     {% if is_customers %}
       {% set for_them = trade['for_them'] %}
       {% set for_us = trade['for_us'] %}
-      {% set base = -for_us %}
+      {% set frozen_money = for_us %}
       {% set profit = for_them %}
-      {% set total = -for_us - for_them %}
-      {% set margin = (for_them / -for_us * 100) if total else 0 %}
+      {% set total = for_us - for_them %}
+      {% set margin = (for_them / for_us * 100) if total else 0 %}
       {% set margin_label = 'نسبة الدين' %}
       {% set left_label = 'لنا' %}
       {% set right_label = 'لهم' %}
       {% set positive = total >= 0 %}
     {% else %}
-      {% set base = trade.get('base', 0) %}
+      {% set frozen_money = trade.get('frozen_money', 0) %}
       {% set profit = trade.get('profit', 0) %}
-      {% set total = base + profit %}
-      {% set margin = (profit / base * 100) if base else 0 %}
+      {% set total = frozen_money + profit %}
+      {% set margin = (profit / frozen_money * 100) if frozen_money else 0 %}
       {% set margin_label = 'نسبة الربح' %}
-      {% set left_label = 'رأس المال' %}
+      {% set left_label = 'الرصيد المعلق' %}
       {% set right_label = 'الربح' %}
       {% set positive = margin >= 0 %}
     {% endif %}
@@ -52,7 +53,7 @@
           </div>
           {% else %}
           <div class="h1 mb-3">
-            <span dir="ltr">{{ '{:,.2f}'.format(total) }}</span><span class="text-secondary fs-3">$</span>
+            <span dir="ltr">{{ total | money.comma }}</span><span class="text-secondary fs-3">$</span>
           </div>
 
           <div class="d-flex justify-content-between small mb-1">
@@ -67,13 +68,13 @@
             <div class="col-6">
               <div class="p-2 rounded bg-blue-lt text-center">
                 <div class="small text-secondary"><i class="ti ti-cash-coin"></i> {{ left_label }}</div>
-                <div class="fw-bold">{{ '{:,.2f}'.format(base) }}$</div>
+                <div class="fw-bold">{{ frozen_money | money.comma }}$</div>
               </div>
             </div>
             <div class="col-6">
               <div class="p-2 rounded bg-green-lt text-center">
                 <div class="small text-secondary"><i class="ti ti-cash-banknote-plus"></i> {{ right_label }}</div>
-                <div class="fw-bold">{{ '{:,.2f}'.format(profit) }}$</div>
+                <div class="fw-bold">{{ profit | money.comma }}$</div>
               </div>
             </div>
           </div>

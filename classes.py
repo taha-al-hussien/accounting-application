@@ -1,40 +1,6 @@
 from db import *
 from dicts import *
 
-def print_table(rows, headers=None, max_width=30, null="–"):
-  """Print a list of dicts as an aligned terminal table."""
-  if not rows:
-    print("(no rows)")
-    return
-
-  if headers is None:
-    headers = list(rows[0].keys())
-
-  def cell(v):
-    return null if v is None else str(v)
-
-  def pad(s, width):
-    if len(s) > width:                       # truncate
-      s = s[: width - 1] + "…"
-      while len(s) > width:
-        s = s[:-1]
-    return s + " " * (width - len(s))        # pad right
-
-  # column widths
-  widths = []
-  for h in headers:
-    w = len(str(h))
-    for r in rows:
-      w = max(w, len(cell(r.get(h, ""))))
-    widths.append(min(w, max_width))
-
-  sep = "-+-".join("-" * w for w in widths)
-
-  print(" | ".join(pad(str(h), w) for h, w in zip(headers, widths)))
-  print(sep)
-  for r in rows:
-      print(" | ".join(pad(cell(r.get(h, "")), w) for h, w in zip(headers, widths)))
-
 # ===== Properties ===== 
 class PropertiesImprovements:
   def __init__(self):
@@ -54,7 +20,7 @@ class PropertiesImprovements:
         rows.append(r)
     return rows
   
-  def get_total_costs_by_id(self, property_id):
+  def get_total_costs_by_property_id(self, property_id):
     costs = 0
     for r in self.property_improvements_table:
       if r['property_id'] == property_id:
@@ -70,7 +36,7 @@ class Properties(PropertiesImprovements):
   def property_table_with_cost(self):
     pwc = []
     for r in self.property_table:
-      r['cost'] = self.get_total_costs_by_id(r['id'])
+      r['cost'] = self.get_total_costs_by_property_id(r['id'])
       pwc.append(r)
     return pwc
   
@@ -82,22 +48,15 @@ class Properties(PropertiesImprovements):
   def get_property_with_cost_by_id(self, id):
     for r in self.property_table:
       if r['id'] == id:
-        r['cost'] = self.get_total_costs_by_id(r['id'])
+        r['cost'] = self.get_total_costs_by_property_id(r['id'])
         return r
   
-  @property
-  def total_base(self):
-    bases = 0
-    for p in self.property_table:
-      bases += p['buy_price']
-    bases += self.total_properties_improvements_costs
-    return bases
   
   def get_total_property_base_by_id(self, id):
     base = 0
     for p in self.property_table:
       if p['id'] == id:
-        base = p['buy_price'] + self.get_total_costs_by_id(id)
+        base = p['buy_price'] + self.get_total_costs_by_property_id(id)
     return base
   
   def is_property_sold(self, id):
@@ -113,7 +72,15 @@ class Properties(PropertiesImprovements):
         profit += p['sell_price'] - self.get_total_property_base_by_id(p['id'])
     return profit
   
-  def property_html_dict(self, data=True):
+  @property
+  def total_frozen_money(self):
+    frozen_money = 0
+    for p in self.property_table:
+      if not p['sell_price']:
+        frozen_money += p['buy_price'] + self.get_total_costs_by_property_id(p['id'])
+    return frozen_money
+  @property
+  def property_html_dict(self):
     if len(self.property_table) <= 0:
       if len(self.property_table) == 0:
         content = 'خطأ: لاتوجد عقارات بعد.'
@@ -124,16 +91,16 @@ class Properties(PropertiesImprovements):
         'content': content,
         'name': 'عقارات',
         'url': '/property',
-        'base': 0,
+        'frozen_money': 0,
         'profit': 0,
       }
     else:
       return {
         'status': 'success',
-        'content': self.property_table_with_cost if data else None,
+        'content': self.property_table_with_cost,
         'name': 'عقارات',
         'url': '/property',
-        'base': self.total_base,
+        'frozen_money': self.total_frozen_money,
         'profit': self.total_profit,
       }
 
@@ -204,8 +171,8 @@ class Customers(CustomerRecord):
       if c['id'] == id:
         c['balance'] = self.get_total_customer_balance_by_id(c['id'])
         return c
-  
-  def customer_html_dict(self, data=True):
+  @property
+  def customer_html_dict(self):
     if len(self.customer_table) <= 0 :
       if len(self.customer_table) == 0:
         content = 'خطأ: لايوجد زبائن بعد.'
@@ -223,7 +190,7 @@ class Customers(CustomerRecord):
       balance = self.get_total_balance
       return {
         'status': 'success',
-        'content': self.get_customer_table_with_balance if data else None,
+        'content': self.get_customer_table_with_balance,
         'name': 'الزبائن',
         'url': '/customer',
         'for_us': balance['for_us'],
@@ -233,14 +200,14 @@ class Customers(CustomerRecord):
 # ===== Crops =====    
 class CropCosts:
   def __init__(self):
-    self.crop_costs_table = get_crop_costs()
+    self.crop_lot_costs_table = get_crop_lot_costs()
 
 
-class CropSale():
+class CropSell:
   def __init__(self):
-    self.crop_costs_table = get_crop_costs()
+    self.crop_lot_sell_table = get_crop_lot_sell()
 
-class CropLot(CropSale, CropCosts):
+class CropLot(CropSell, CropCosts):
   def __init__(self):
     super().__init__()
     self.crop_lot = get_crop_lot()
@@ -255,8 +222,8 @@ class Crop(CropLot):
   def total_base():
     pass
     
-    
-  def crop_html_dict(self, data=True):
+  @property
+  def crop_html_dict(self):
     if len(self.crop_table) <= 0:
       if len(self.crop_table) == 0:
         content = 'خطأ: لاتوجد محاصيل بعد.'
@@ -286,82 +253,44 @@ class Crop(CropLot):
         'profit': 5000,
       }
 
-    
-  
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# ===== Trades ===== 
-class Trades(Properties, Customers, Crop):
+# ===== App ===== 
+class App(Properties, Customers, Crop):
   def __init__(self):
     Properties.__init__(self)
     Customers.__init__(self)
     Crop.__init__(self)
-  
+    self.app_options = get_app_options()
+      
   @property
-  def trades_html_dict(self):
-    content = [
-      get_truck_dict(),
-      get_mixer_dict(),
-      get_block_factory_dict(),
-      self.property_html_dict(data=False),
-      self.customer_html_dict(data=False),
-      self.crop_html_dict(data=False),
-      get_projects_dict()
-    ]
-    total_base = 0
+  def app_html_dict(self):
+    content = None
+    total_frozen_money = 0
     total_profit = 0
-    for t in content:
-      if not t['status'] == 'error':
-        if t['url'] != '/customer':
-          total_base += t['base']
-          total_profit += t['profit']
-        else:
-          total_base -= t['for_us'] + t['for_them']
+    if self.app_options:
+      content = {
+        "company_name": 'شركة ' + self.app_options["trader_name"] + ' للتجارة',
+        "starting_base": self.app_options["starting_base"],
+        "sections": {
+          "truck": get_truck_dict(),
+          "mixer": get_mixer_dict(),
+          "block_factory": get_block_factory_dict(),
+          "property": self.property_html_dict,
+          "customer": self.customer_html_dict,
+          "crop": self.crop_html_dict,
+          "projects": get_projects_dict()
+        }
+      }
+      for s in list(content["sections"].values()):
+        if not s['status'] == 'error':
+          if s['url'] == '/customer':
+            total_frozen_money += s['for_us'] - s['for_them']
+          else:
+            total_frozen_money += s['frozen_money']
+            total_profit += s['profit']
         
     return {
       "content": content,
-      "total_base": total_base,
-      "total_profit": total_profit
+      "total_frozen_money": total_frozen_money,
+      "total_profit": total_profit,
     }
+    

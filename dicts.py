@@ -1,22 +1,14 @@
 from db import *
 
 def get_truck_dict():
-  truck_rows = get_truck()
-  if len(truck_rows) != 1:
-    if len(truck_rows) > 1:
-      content = 'خطأ: لا يمكن وجود أكثر من قاطرة.'
-    elif len(truck_rows) == 0:
-      content = 'خطأ: لم تُهيّئ القاطرة بعد.'
-    elif truck_rows[0]['purchase_price'] == 0.0:
-      content = 'خطأ: لم تُهيّئ القاطرة بعد.'
-    else:
-      content = 'خطأ: مشكلة في عدد القاطرات.'
+  truck = get_truck()
+  if not truck:
     return {
       'status': 'error',
-      'content': content,
+      'content': 'خطأ: لم تُشترى القاطرة بعد.',
       'name': 'القاطرة',
-      'url': 'truck',
-      'base': 0,
+      'url': '/truck',
+      'frozen_money': 0,
       'profit': 0,
     }
   else:
@@ -26,27 +18,19 @@ def get_truck_dict():
       'content': rows,
       'name': 'القاطرة',
       'url': '/truck',
-      'base': truck_rows[0]['purchase_price'],
+      'frozen_money': truck['purchase_price'],
       'profit': sum(row['amount'] for row in rows),
     }
 
 def get_mixer_dict():
-  mixer_rows = get_mixer()
-  if len(mixer_rows) != 1:
-    if len(mixer_rows) > 1:
-      content = 'خطأ: لا يمكن وجود أكثر من جبّالة.'
-    elif len(mixer_rows) == 0:
-      content = 'خطأ: لم تُهيّئ الجبّالة بعد.'
-    elif mixer_rows[0]['purchase_price'] == 0.0:
-      content = 'خطأ: لم تُهيّئ الجبّالة بعد.'
-    else:
-      content = 'خطأ: مشكلة في عدد الجبّالات.'
+  mixer = get_mixer()
+  if not mixer:
     return {
       'status': 'error',
-      'content': content,
+      'content': 'خطأ: لم تُشترى الجبّالة بعد.',
       'name': 'الجبّالة',
       'url': 'mixer',
-      'base': 0,
+      'frozen_money': 0,
       'profit': 0,
     }
   else:
@@ -56,27 +40,19 @@ def get_mixer_dict():
       'content': rows,
       'name': 'الجبّالة',
       'url': '/mixer',
-      'base': mixer_rows[0]['purchase_price'],
+      'frozen_money': mixer['purchase_price'],
       'profit': sum(row['amount'] for row in rows),
     }
 
 def get_block_factory_dict():
-  block_factory_rows = get_block_factory()
-  if len(block_factory_rows) != 1:
-    if len(block_factory_rows) > 1:
-      content = 'خطأ: لا يمكن وجود أكثر من معمل بلوك.'
-    elif len(block_factory_rows) == 0:
-      content = 'خطأ: لم يُهيّئ معمل البلوك بعد.'
-    elif block_factory_rows[0]['purchase_price'] == 0.0:
-      content = 'خطأ: لم يُهيّئ معمل البلوك بعد.'
-    else:
-      content = 'خطأ: مشكلة في عدد معامل البلوك.'
+  block_factory = get_block_factory()
+  if not block_factory:
     return {
       'status': 'error',
-      'content': content,
+      'content': 'خطأ: لم يُشترى معمل البلوك بعد.',
       'name': 'معمل البلوك',
       'url': 'block_factory',
-      'base': 0,
+      'frozen_money': 0,
       'profit': 0,
     }
   else:
@@ -86,7 +62,7 @@ def get_block_factory_dict():
       'content': rows,
       'name': 'معمل البلوك',
       'url': '/block_factory',
-      'base': block_factory_rows[0]['purchase_price'],
+      'frozen_money': block_factory['purchase_price'],
       'profit': sum(row['amount'] for row in rows),
     }
     
@@ -133,8 +109,6 @@ def get_property_item_improvement_dict(id):
     'content': rows,
     'costs': sum(row['cost'] or 0 for row in rows),
   }
-    
-  
 
 def get_customer_dict():
   customer_record_rows = get_customer_record()
@@ -231,18 +205,3 @@ def get_projects_dict():
       'base': customer_for_us,
       'profit': customer_for_them,
     }
-    
-
-
-
-# def get_trades_list():
-#   return [
-#     get_truck_dict(),
-#     get_mixer_dict(),
-#     get_block_factory_dict(),
-#     Properties().property_html_dict,
-#     get_customer_dict(),
-#     get_crop_dict(),
-#     get_projects_dict()
-#   ]
-      

@@ -1,10 +1,12 @@
 {% extends "layout.html" %}
 {% block trade %}
 
+{% set truck = app['content']['sections']['truck'] %}
 {% set ok = truck['status'] != 'error' %}
-{% set price = truck['base'] if ok else 0 %}
+{% set price = truck['frozen_money'] if ok else 0 %}
 {% set records = truck.get('content', []) if ok else [] %}
 {% set count = records | length %}
+{% set avg = (truck['profit'] / count) if count else 0 %}
 
 <!-- Page title -->
 <div class="row align-items-center g-3 mb-4">
@@ -24,11 +26,12 @@
         <i class="ti ti-plus me-1"></i>إضافة سجل
       </button>
     {% endif %}
-    {% if records %}
+    {# Delete All Records #}
+    {# {% if records %}
       <button class="btn btn-danger" data-bs-toggle="modal" data-text="حميع السحلّات" data-bs-target="#deleteModal" onclick="openDelete(this)">
         <i class="ti ti-trash me-1"></i>حذف كل السجلّات
       </button>
-    {% endif %}
+    {% endif %} #}
   </div>
 </div>
 
@@ -39,7 +42,7 @@
     <div class="alert alert-danger"><i class="ti ti-alert-circle me-1"></i>{{ truck['content'] }}</div>
     <form method="post" action="/truck/config" class="row g-3 align-items-end">
       <div class="col-md-3">
-        <label class="form-label">سعر شراء القاطرة ($)</label>
+        <label class="form-label">أدخل سعر شراء القاطرة ($)</label>
         <input type="hidden" name="name" value="القاطرة" class="form-control" required>
         <input type="number" step="0.01" min="0" name="purchase_price" class="form-control" required>
         <input type="hidden" name="notes" value="" class="form-control">
@@ -61,7 +64,7 @@
           <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-coin fs-2"></i></span></div>
           <div class="col">
             <div class="text-secondary">سعر الشراء</div>
-            <div class="h2 mb-0">{{ '{:,.2f}'.format(price) }}$</div>
+            <div class="h2 mb-0">{{ price | money.comma }}$</div>
           </div>
           <div class="col-auto">
             <button type="button" class="btn btn-icon btn-ghost-secondary" title="تعديل سعر الشراء"
@@ -85,7 +88,7 @@
           <div class="col">
             <div class="text-secondary">إجمالي الأرباح</div>
             <div class="h2 mb-0 {{ 'text-green' if truck['profit'] >= 0 else 'text-red' }}">
-              <span dir="ltr">{{ '{:,.2f}'.format(truck['profit']) }}</span>$
+              <span dir="ltr">{{ truck['profit'] | money.comma }}</span>$
             </div>
           </div>
         </div>
@@ -98,9 +101,9 @@
         <div class="row align-items-center">
           <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-chart-line fs-2"></i></span></div>
           <div class="col">
-            <div class="text-secondary">الإجمالي</div>
+            <div class="text-secondary">إجمالي رأس المال</div>
             <div class="h2 mb-0">
-              <span dir="ltr">{{ '{:,.2f}'.format(truck['profit'] + price) }}</span>$
+              <span dir="ltr">{{ (truck['profit'] + price) | money.comma }}</span>$
             </div>
           </div>
         </div>
@@ -131,11 +134,11 @@
           <td class="text-nowrap"><i class="ti ti-calendar text-secondary me-1"></i>{{ r['month_year'] }}</td>
           <td>
             {% if r['amount'] < 0 %} <span class="badge bg-red-lt text-red fs-5">
-              <i class="ti ti-arrow-down-right me-1"></i><span dir="ltr">{{ '{:,.2f}'.format(r['amount']) }}$</span>
+              <i class="ti ti-arrow-down-right me-1"></i><span dir="ltr">{{ r['amount'] | money.comma }}$</span>
               </span>
               {% else %}
               <span class="badge bg-green-lt text-green fs-5">
-                <i class="ti ti-arrow-up-right me-1"></i><span dir="ltr">{{ '{:,.2f}'.format(r['amount']) }}$</span>
+                <i class="ti ti-arrow-up-right me-1"></i><span dir="ltr">{{ r['amount'] | money.comma }}$</span>
               </span>
               {% endif %}
           </td>
@@ -143,11 +146,11 @@
           <td class="text-nowrap">
             <button class="btn btn-icon btn-ghost-secondary fs-2" title="تعديل" data-bs-toggle="modal"
               data-bs-target="#recordModal" data-id="{{ r['id'] }}" data-month="{{ r['month_year'] }}"
-              data-profit="{{ r['amount'] }}" data-notes="{{ r['notes'] or '' }}" onclick="openEdit(this)">
+              data-profit="{{ r['amount'] | money }}" data-notes="{{ r['notes'] or '' }}" onclick="openEdit(this)">
               <i class="ti ti-pencil"></i>
             </button>
             <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
-              data-bs-target="#deleteModal" data-id="{{ r['id'] }}" data-text="أرباح شهر {{ r['month_year'] }}"
+              data-bs-target="#deleteModal" data-id="{{ r['id'] }}" data-text="{{ r['month_year'] }}"
               onclick="openDelete(this)">
               <i class="ti ti-trash"></i>
             </button>
@@ -174,7 +177,7 @@
         </div>
         <div class="modal-body">
           <label class="form-label">سعر شراء القاطرة ($)</label>
-          <input type="number" step="0.01" min="0" name="purchase_price" value="{{ price }}" class="form-control"
+          <input type="number" step="0.01" min="0" name="purchase_price" value="{{ price | money }}" class="form-control"
             dir="ltr" required>
         </div>
         <div class="modal-footer">
@@ -197,13 +200,13 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <div class="mb-3">
+        <div class="mb-3" id="month_year_inp">
           <label class="form-label">الشهر</label>
           <input type="month" name="month_year" id="f_month" class="form-control" required>
         </div>
         <div class="mb-3">
           <label class="form-label">
-            الربح النهائي للشهر ($) 
+            الربح النهائي للشهر <span id="month_year_t"></span> ($) 
             <span class="text-secondary small">— السالب يعني
             خسارة</span>
           </label>
@@ -231,12 +234,8 @@
       <div class="modal-body text-center py-4">
         <i class="ti ti-alert-triangle text-danger mb-2" style="font-size: 3rem;"></i>
         <h3 id="deleteTitle"></h3>
-        <!--
-        حط تعديل علىالعنوان حسب الكبسة مشلان حذف كل السجلات
-        
-        -->
         <div class="text-secondary">
-          سيتم حذف <strong id="text"></strong> نهائياً، ولا يمكن التراجع عن ذلك.
+          سيتم حذف أرباح شهر <strong dir="rtl" id="text"></strong> نهائياً، ولا يمكن التراجع عن ذلك.
         </div>
       </div>
       <div class="modal-footer">
@@ -255,19 +254,26 @@
 <script>
   const form = document.getElementById('recordForm');
   const deleteForm = document.getElementById('deleteForm');
+  const monthYearInp = document.getElementById('month_year_inp');
+  const monthYearT = document.getElementById('month_year_t');
 
   function openAdd() {
     form.action = '/truck/records/add';
     document.getElementById('recordModalTitle').textContent = 'إضافة سجل';
     form.reset();
     document.getElementById('f_month').value = new Date().toISOString().slice(0, 7);
+    monthYearInp.style.display = "block";
+    monthYearInp.getElementsByTagName('input')[0].setAttribute('required');
+    monthYearT.textContent = "";
   }
   function openEdit(btn) {
     form.action = '/truck/records/' + btn.dataset.id + '/edit';
     document.getElementById('recordModalTitle').textContent = 'تعديل سجل';
-    document.getElementById('f_month').value = btn.dataset.month;
     document.getElementById('f_profit').value = btn.dataset.profit;
     document.getElementById('f_notes').value = btn.dataset.notes;
+    monthYearInp.style.display = "none";
+    monthYearInp.getElementsByTagName('input')[0].removeAttribute('required');
+    monthYearT.textContent = btn.dataset.month;
   }
   function openDelete(btn) {
     if (btn.dataset.text == "حميع السحلّات")  {

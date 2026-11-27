@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
 {% block trade %}
 
+{% set property = app['content']['sections']['property'] %}
 {% set ok = property['status'] != 'error' %}
 {% set records = property.get('content', []) if ok else [] %}
 {% set count = records | length %}
-{# {% set avg = (property['profit'] / count) if count else 0 %} #}
 
 <!-- Page title -->
 <div class="row align-items-center g-3 mb-4">
@@ -23,7 +23,7 @@
       رجوع
     </a>
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#recordModal" onclick="openAdd()">
-      <i class="ti ti-plus me-1"></i>عقار جديد
+      <i class="ti ti-plus me-1"></i>شراء عقار
     </button>
   </div>
 </div>
@@ -37,7 +37,7 @@
           <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-coin fs-2"></i></span></div>
           <div class="col">
             <div class="text-secondary">رأس مال العقارات</div>
-            <div class="h2 mb-0">{{ '{:,.2f}'.format(property['base']) }}$</div>
+            <div class="h2 mb-0">{{ property['frozen_money'] | money.comma }}$</div>
           </div>
         </div>
       </div>
@@ -55,7 +55,7 @@
           <div class="col">
             <div class="text-secondary">أرباح العقارات</div>
             <div class="h2 mb-0 {{ 'text-green' if property['profit'] >= 0 else 'text-red' }}">
-              <span dir="ltr">{{ '{:,.2f}'.format(property['profit']) }}</span>$
+              <span dir="ltr">{{ property['profit'] | money.comma }}</span>$
             </div>
           </div>
         </div>
@@ -70,7 +70,7 @@
           <div class="col">
             <div class="text-secondary">الإجمالي</div>
             <div class="h2 mb-0">
-              <span dir="ltr">{{ '{:,.2f}'.format(property['base'] + property['profit']) }}</span>$
+              <span dir="ltr">{{ (property['frozen_money'] + property['profit']) | money.comma }}</span>$
             </div>
           </div>
         </div>
@@ -106,15 +106,15 @@
             <td><span class="badge bg-secondary-lt">{{ r['id'] }}</span></td>
 
             <td>
-              <div class="fw-semibold">{{ r['discreption'] or 'بدون وصف' }}</div>
-              <div class="text-secondary small"><i class="ti ti-map-pin me-1"></i>{{ r['address'] or '—' }}</div>
+              <div class="fw-semibold">{{ r['description'] }}</div>
+              <div class="text-secondary small"><i class="ti ti-map-pin me-1"></i>{{ r['address'] }}</div>
             </td>
 
-            <td class="text-nowrap"><span dir="ltr">{{ '{:,.2f}'.format(r['buy_price'] + r['cost']) }}$</span></td>
+            <td class="text-nowrap"><span dir="ltr">{{ (r['buy_price'] + r['cost']) | money.comma }}$</span></td>
 
             <td class="text-nowrap">
               {% if sold %}
-              <span dir="ltr">{{ '{:,.2f}'.format(r['sell_price']) }}$</span>
+              <span dir="ltr">{{ r['sell_price'] | money.comma }}$</span>
               {% else %}
               <span class="text-secondary"></span>
               {% endif %}
@@ -125,7 +125,7 @@
               {% set diff = r['sell_price'] - r['buy_price'] - r['cost']%}
               <span class="badge {{ 'bg-green-lt text-green' if diff >= 0 else 'bg-red-lt text-red' }} fs-5">
                 <i class="ti {{ 'ti-arrow-up-right' if diff >= 0 else 'ti-arrow-down-right' }} me-1"></i>
-                <span dir="ltr">{{ '{:,.2f}'.format(diff) }}$</span>
+                <span dir="ltr">{{ diff | money.comma }}$</span>
               </span>
               {% else %}
               <span class="badge bg-yellow-lt text-yellow">لم تُبَع بعد</span>
@@ -177,7 +177,7 @@
         <div class="row g-3">
           <div class="col-md-6">
             <label class="form-label required">وصف العقار</label>
-            <input type="text" name="discreption" class="form-control" placeholder="مثال: أرض 200 م²" required>
+            <input type="text" name="description" class="form-control" placeholder="مثال: أرض 200 م²" required>
           </div>
           <div class="col-md-6">
             <label class="form-label required">العنوان</label>
@@ -200,22 +200,10 @@
             <input type="text" name="seller_name" class="form-control" required>
           </div>
 
-          <div class="col-md-6">
-            <label class="form-label">خط الطول <span class="text-secondary small">(اختياري)</span></label>
-            <input type="number" step="any" name="longitude" class="form-control" dir="ltr">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">خط العرض <span class="text-secondary small">(اختياري)</span></label>
-            <input type="number" step="any" name="latitude" class="form-control" dir="ltr">
-          </div>
-
           <div class="col-12">
             <label class="form-label">ملاحظات</label>
             <textarea name="notes" rows="3" class="form-control"></textarea>
           </div>
-        </div>
-        <div class="text-secondary small mt-3">
-          <i class="ti ti-info-circle me-1"></i>بيانات البيع (المشتري والسعر والتاريخ) تُضاف لاحقاً عند بيع العقار.
         </div>
       </div>
       <div class="modal-footer">
