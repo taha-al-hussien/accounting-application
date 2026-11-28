@@ -141,6 +141,7 @@ def edit_property(property):
         sell_price = ?,
         buyer_name = ?,
         buy_date = ?,
+        sell_date = ?,
         notes = ?
         WHERE id = ?
       ''',
@@ -149,25 +150,26 @@ def edit_property(property):
         property["address"],
         property["buy_price"],
         property["seller_name"],
-        property.get("sell_price", None),
+        money_to_db(property.get("sell_price", None)) if property.get("sell_price", None) else property.get("sell_price", None),
         property.get("buyer_name", None),
         property["buy_date"],
+        property.get("sell_date", None),
         property["notes"],
         property["id"]
         
       )
     )
 
+def sell_property(record):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('UPDATE property SET buyer_name = ?, sell_price = ?, sell_date = ? WHERE id = ?', (record['buyer_name'], money_to_db(record['sell_price']), record['sell_date'], record['id']))
+  
 def delete_property(id):
   with get_conn() as conn:
     cur = conn.cursor()
     cur.execute('DELETE FROM property WHERE id=?', (id,))
   delete_property_improvements(id)
-  
-def sell_property(record):
-  with get_conn() as conn:
-    cur = conn.cursor()
-    cur.execute('UPDATE property SET buyer_name = ?, sell_price = ?, sell_date = ? WHERE id = ?', (record['buyer_name'], record['sell_price'], record['sell_date'], record['id']))
   
 def add_property_improvements(property_improvements):
   with get_conn() as conn:

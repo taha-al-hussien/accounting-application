@@ -79,6 +79,32 @@ class Properties(PropertiesImprovements):
       if not p['sell_price']:
         frozen_money += p['buy_price'] + self.get_total_costs_by_property_id(p['id'])
     return frozen_money
+  
+  @property
+  def property_info_html_dict(self):
+    return {
+      'status': 'success',
+      'content': self.property_table_with_cost,
+      'name': 'عقارات',
+      'url': '/property',
+      'frozen_money': self.total_frozen_money,
+      'profit': self.total_profit,
+    }
+    # if len(self.property_table) <= 0:
+    #   if len(self.property_table) == 0:
+    #     content = 'خطأ: لاتوجد عقارات بعد.'
+    #   else:
+    #     content = 'خطأ: مشكلة في عدد العقارات.'
+    #   return {
+    #     'status': 'error',
+    #     'content': content,
+    #     'name': 'عقارات',
+    #     'url': '/property',
+    #     'frozen_money': 0,
+    #     'profit': 0,
+    #   }
+    # else:
+  
   @property
   def property_html_dict(self):
     if len(self.property_table) <= 0:

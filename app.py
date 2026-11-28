@@ -405,6 +405,7 @@ def property_add():
   flash(json.dumps({"msg": "أُضيف العقار"}), "success")
   return redirect("/property")
 
+  
 @app.route('/property/<int:id>/info')
 def property_info(id):
   try:
@@ -417,6 +418,53 @@ def property_info(id):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/property")
   return render_template("property_info.html", title=f"عقار رقم {id}", property=Properties().get_property_with_cost_by_id(id))
+
+@app.route('/property/<int:property_id>/edit', methods=["POST"])
+def property_edit(property_id):
+  args = dict(request.form)
+  try:
+    args['id'] = int(property_id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
+    return redirect(f"/property")
+  if not is_property(property_id):
+    flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
+    return redirect(f"/property")
+  if not (args.get('discreption', '').strip() or args.get('address', '').strip() or args.get('buy_price', '').strip() or args.get('buy_date', '').strip() or args.get('seller_name', '').strip()):
+    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
+    return redirect(f"/property/{id}/info")
+  try:
+    _ = float(args['buy_price'])
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: قيمة الشراء غير صحيحة"}), "error")
+    return redirect(f"/property/{id}/info")
+  if not is_date(args["buy_date"]):
+    flash(json.dumps({"msg": "خطأ: تاريخ الشراء غير صحيح"}), "error")
+    return redirect(f"/property/{id}/info")
+  edit_property(args)
+  flash(json.dumps({"msg": "عُدٍّل العقار"}), "success")
+  return redirect(f"/property/{property_id}/info")
+
+@app.route('/property/<int:id>/sell', methods=["POST"])
+def property_sell(id):
+  args = dict(request.form)
+  try:
+    args['id'] = int(id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
+    return redirect(f"/property")
+  if not is_property(id):
+    flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
+    return redirect(f"/property")
+  if not (args.get('sell_price', '').strip() or args.get('buyer_name', '').strip() or args.get('sell_date', '').strip()):
+    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
+    return redirect(f"/property/{id}/info")
+  if not is_date(args["sell_date"]):
+    flash(json.dumps({"msg": "خطأ: تاريخ البيع غير صحيح"}), "error")
+    return redirect(f"/property/{id}/info")
+  sell_property(args)
+  flash(json.dumps({"msg": "بِيعَ العقار"}), "success")
+  return redirect(f"/property/{id}/info")
 
 @app.route('/property/<int:id>/delete', methods=["POST"])
 def property_delete(id):
@@ -432,33 +480,18 @@ def property_delete(id):
   flash(json.dumps({"msg": "حٌذِف العقار"}), "warning")
   return redirect("/property")
 
-@app.route('/property/<int:id>/sell', methods=["POST"])
-def property_sell(id):
-  args = dict(request.form)
-  try:
-    args['id'] = int(id)
-  except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
-    return redirect(f"/property")
-  if not is_property(id):
-    flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
-    return redirect(f"/property")
-  sell_property(args)
-  flash(json.dumps({"msg": "بِيعَ العقار"}), "success")
-  return redirect("/property")
-
-@app.route('/property/<int:id>/improvements')
-def property_improvements(id):
-  try:
-    id = int(id)
-  except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
-    return redirect("/property")
+# @app.route('/property/<int:id>/improvements')
+# def property_improvements(id):
+  # try:
+  #   id = int(id)
+  # except (ValueError, TypeError, KeyError):
+  #   flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
+  #   return redirect("/property")
   
-  if not is_property(id):
-    flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
-    return redirect("/property")
-  return render_template("property_improvements.html", title=f"عقار رقم {id}", property=Properties().get_property_with_cost_by_id(id), property_improvements=PropertiesImprovements().get_costs_rows_by_id(id))
+  # if not is_property(id):
+  #   flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
+  #   return redirect("/property")
+  # return render_template("property_improvements.html", title=f"عقار رقم {id}", property=Properties().get_property_with_cost_by_id(id), property_improvements=PropertiesImprovements().get_costs_rows_by_id(id))
 
 @app.route('/property/<int:property_id>/improvements/add', methods=["POST"])
 def property_improvements_add(property_id):
@@ -519,29 +552,7 @@ def property_improvements_delete(property_id):
   flash(json.dumps({"msg": "حُُذِفت التحسينات"}), "warning")
   return redirect(f"/property/{property_id}/improvements")
 
-@app.route('/property/<int:property_id>/edit', methods=["POST"])
-def property_edit(property_id):
-  args = dict(request.form)
-  try:
-    args['id'] = int(property_id)
-  except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
-    return redirect(f"/property")
-  try:
-    args["buy_price"] = int(args['buy_price'])
-  except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: قيمة الشراء غير صحيحة"}), "error")
-    return redirect("/property")
-  if not is_property(property_id):
-    flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
-    return redirect(f"/property")
-  if not (args.get('discreption', '').strip() or args.get('address', '').strip() or args.get('buy_price', '').strip() or args.get('buy_date', '').strip() or args.get('seller_name', '').strip()):
-    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
-    return redirect("/property")
-  edit_property(args)
-  flash(json.dumps({"msg": "عُدٍّل العقار"}), "success")
-  return redirect(f"/property/{property_id}/info")
-  
+
 @app.route('/property/<int:property_id>/improvements/<int:id>/edit', methods=["POST"])
 def property_improvements_edit(property_id, id):
   args = dict(request.form)
