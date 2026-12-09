@@ -1,6 +1,7 @@
 {% extends "layout.html" %}
 {% block trade %}
 
+{% set crop = app['content']['sections']['crop'] %}
 {% set ok = property['status'] != 'error' %}
 {% set records = property.get('content', []) if ok else [] %}
 {% set count = records | length %}

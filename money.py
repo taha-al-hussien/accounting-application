@@ -5,5 +5,3 @@ def money_to_db(value):
 
 def money_from_db(cents):
   return f'{Decimal(cents) / 100:.2f}'
-
-

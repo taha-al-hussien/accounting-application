@@ -225,18 +225,19 @@ def is_improvement(improvement_id):
   return sts
 
 # property_sell_payments table
-def get_property_sell_payments_by_id(id):
+def get_property_sell_payment_by_id(id):
   conn = get_conn()
   cur = conn.cursor()
   row = cur.execute('SELECT * FROM property_sell_payments WHERE id = ?', (id,)).fetchone()
   conn.close()
   return dict(row) if row else row
-def get_property_sell_payments(id=None):
+
+def get_property_sell_payments_by_property_id(property_id=None):
   conn = get_conn()
   cur = conn.cursor()
   rows = []
-  if id:
-    rows = cur.execute('SELECT * FROM property_sell_payments WHERE property_id=?', (id,)).fetchall()
+  if property_id:
+    rows = cur.execute('SELECT * FROM property_sell_payments WHERE property_id=?', (property_id)).fetchall()
   else:
     rows = cur.execute('SELECT * FROM property_sell_payments').fetchall()
   conn.close()
@@ -270,6 +271,13 @@ def get_customer(id=None):
   conn.close()
   return [dict(r) for r in rows]
 
+def is_customer(customer_id):
+  conn = get_conn()
+  cur = conn.cursor()
+  sts = bool(cur.execute('SELECT * FROM customer  WHERE id=?', (customer_id,)).fetchone())
+  conn.close()
+  return sts
+
 # customer_record table
 def get_customer_record_by_id(id):
   conn = get_conn()
@@ -277,6 +285,7 @@ def get_customer_record_by_id(id):
   row = cur.execute('SELECT * FROM customer_record WHERE id = ?', (id,)).fetchone()
   conn.close()
   return dict(row) if row else row
+
 def get_customer_record(customer_id=None):
   conn = get_conn()
   cur = conn.cursor()
@@ -286,6 +295,13 @@ def get_customer_record(customer_id=None):
     rows = cur.execute('SELECT * FROM customer_record').fetchall()
   conn.close()
   return [dict(r) for r in rows]
+
+def is_customer_record(customer_record_id):
+  conn = get_conn()
+  cur = conn.cursor()
+  sts = bool(cur.execute('SELECT * FROM customer_record  WHERE id=?', (customer_record_id,)).fetchone())
+  conn.close()
+  return sts
 
 # crop table
 def get_crop(id=None):

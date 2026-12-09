@@ -6,7 +6,7 @@ from check_date import *
 import json
 app = Flask(__name__)
 app.secret_key = "wooooooohoooooo"
-# app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 3600
+# app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 60
 # Context
 @app.context_processor
 def inject_db():
@@ -389,7 +389,6 @@ def property():
 @app.route('/property/add', methods=["POST"])
 def property_add():
   args = dict(request.form)
-  print(args)
   if not (args.get('descreption', '').strip() or args.get('address', '').strip() or args.get('buy_price', '').strip() or args.get('buy_date', '').strip() or args.get('seller_name', '').strip()):
     flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول"}), "error")
     return redirect("/property")
@@ -405,7 +404,6 @@ def property_add():
   flash(json.dumps({"msg": "أُضيف العقار"}), "success")
   return redirect("/property")
 
-  
 @app.route('/property/<int:id>/info')
 def property_info(id):
   try:
@@ -417,7 +415,7 @@ def property_info(id):
   if not is_property(id):
     flash(json.dumps({"msg": "خطأ: سحل غير موجود"}), "error")
     return redirect("/property")
-  return render_template("property_info.html", title=f"عقار رقم {id}", property=Properties().get_property_with_cost_by_id(id))
+  return render_template("property_info.html", title=f"عقار رقم {id}", property_with_costs=Properties().property_info_html_dict(id))
 
 @app.route('/property/<int:property_id>/edit', methods=["POST"])
 def property_edit(property_id):
@@ -476,7 +474,11 @@ def property_delete(id):
   if not is_property(id):
     flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
     return redirect(f"/property")
-  delete_property(id)
+  try:
+    delete_property(id)
+  except sqlite3.IntegrityError:
+    flash(json.dumps({"msg": "خطأ: لا يمكن حذف القسم لوجود عناصر تابعة له."}), "error")
+    return redirect(f"/property/{id}/info")
   flash(json.dumps({"msg": "حٌذِف العقار"}), "warning")
   return redirect("/property")
 
@@ -500,18 +502,49 @@ def property_improvements_add(property_id):
     args['property_id'] = int(property_id)
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
-  if not (args.get('discreption', '').strip() or args.get('improve_date', '').strip()):
+    return redirect(f"/property/{property_id}/info")
+  if not (args.get('description', '').strip() or args.get('improve_date', '').strip() or args.get('cost', '').strip()):
     flash(json.dumps({"msg": "خطأ: الرجاء ملء حميع الحقول"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
+    return redirect(f"/property/{property_id}/info")
   try:
-    args["cost"] = float(args['cost'])
+    _ = float(args['cost'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة التكلفة غير صحيحة"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
+    return redirect(f"/property/{property_id}/info")
+  if not is_date(args['improve_date']):
+    flash(json.dumps({"msg": "خطأ:تاريخ غير صحيح"}), "error")
+    return redirect(f"/property/{property_id}/info")
   add_property_improvements(args)
   flash(json.dumps({"msg": "أُضيف التحسين"}), "success")
-  return redirect(f"/property/{property_id}/improvements")
+  return redirect(f"/property/{property_id}/info")
+
+@app.route('/property/<int:property_id>/improvements/<int:id>/edit', methods=["POST"])
+def property_improvements_edit(property_id, id):
+  args = dict(request.form)
+  try:
+    args['id'] = int(id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم التحسين غير صحيح"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  try:
+    args['property_id'] = int(property_id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم عقار غير صحيح"}), "error")
+    return redirect(f"/property")
+  if not (args.get('description', '').strip() or args.get('improve_date', '').strip() or args.get('cost', '').strip()):
+    flash(json.dumps({"msg": "خطأ: الرجاء ملء حميع الحقول"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  try:
+    _ = float(args['cost'])
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: قيمة التكلفة غير صحيحة"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  if not is_date(args['improve_date']):
+    flash(json.dumps({"msg": "خطأ:تاريخ غير صحيح"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  edit_property_improvements(args)
+  flash(json.dumps({"msg": "عًدٍّل التحسين"}), "success")
+  return redirect(f"/property/{property_id}/info")
 
 @app.route('/property/<int:property_id>/improvements/<int:id>/delete', methods=["POST"])
 def property_improvement_delete(id, property_id):
@@ -524,64 +557,112 @@ def property_improvement_delete(id, property_id):
     id = int(id)
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم التحسين غير صحيح"}), "error")
-    return redirect(f"/property{property_id}/improvements")
+    return redirect(f"/property{property_id}/info")
   if not is_property(property_id):
     flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
     return redirect(f"/property")
   if not is_improvement(id):
     flash(json.dumps({"msg": "خطأ: التحسين غير موجود"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
+    return redirect(f"/property/{property_id}/info")
   delete_property_improvement(id)
   flash(json.dumps({"msg": "حُذِف التحسين"}), "warning")
-  return redirect(f"/property/{property_id}/improvements")
+  return redirect(f"/property/{property_id}/info")
 
-@app.route('/property/<int:property_id>/improvements/delete', methods=["POST"])
-def property_improvements_delete(property_id):
-  try:
-    property_id = int(property_id)
-  except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
-    return redirect(f"/property")
-  if not is_property(property_id):
-    flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
-    return redirect(f"/property")
-  if not is_property_has_improvement(property_id):
-    flash(json.dumps({"msg": "خطأ: العقار لا يحتوي على تحسينات"}), "error")
-    return redirect(f"/property")
-  delete_property_improvements(property_id)
-  flash(json.dumps({"msg": "حُُذِفت التحسينات"}), "warning")
-  return redirect(f"/property/{property_id}/improvements")
+# @app.route('/property/<int:property_id>/improvements/delete', methods=["POST"])
+# def property_improvements_delete(property_id):
+#   try:
+#     property_id = int(property_id)
+#   except (ValueError, TypeError, KeyError):
+#     flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
+#     return redirect(f"/property")
+#   if not is_property(property_id):
+#     flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
+#     return redirect(f"/property")
+#   if not is_property_has_improvement(property_id):
+#     flash(json.dumps({"msg": "خطأ: العقار لا يحتوي على تحسينات"}), "error")
+#     return redirect(f"/property")
+#   delete_property_improvements(property_id)
+#   flash(json.dumps({"msg": "حُُذِفت التحسينات"}), "warning")
+#   return redirect(f"/property/{property_id}/improvements")
 
-
-@app.route('/property/<int:property_id>/improvements/<int:id>/edit', methods=["POST"])
-def property_improvements_edit(property_id, id):
+@app.route('/property/<int:property_id>/sell_payments/add', methods=["POST"])
+def property_sell_payments_add(property_id):
   args = dict(request.form)
   try:
     args['property_id'] = int(property_id)
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم عقار غير صحيح"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
+    return redirect(f"/property")
+  if not (args.get('payment_date', '').strip() or args.get('payment', '').strip()):
+    flash(json.dumps({"msg": "خطأ: الرجاء ملء حميع الحقول"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  try:
+    _ = float(args['payment'])
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: قيمة القسط غير صحيحة"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  if not is_date(args['payment_date']):
+    flash(json.dumps({"msg": "خطأ:تاريخ غير صحيح"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  add_property_sell_payments(args)
+  flash(json.dumps({"msg": "دُفع القسط"}), "success")
+  return redirect(f"/property/{property_id}/info")
+
+@app.route('/property/<int:property_id>/sell_payments/<int:id>/edit', methods=["POST"])
+def property_improvements_edit(property_id, id):
+  args = dict(request.form)
   try:
     args['id'] = int(id)
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم التحسين غير صحيح"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
-  if not (args.get('description', '').strip() or args.get('improve_date', '').strip()):
-    flash(json.dumps({"msg": "خطأ: الرجاء ملء حميع الحقول"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
+    return redirect(f"/property/{property_id}/info")
   try:
-    args["cost"] = int(args['cost'])
+    args['property_id'] = int(property_id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم عقار غير صحيح"}), "error")
+    return redirect(f"/property")
+  if not (args.get('description', '').strip() or args.get('improve_date', '').strip() or args.get('cost', '').strip()):
+    flash(json.dumps({"msg": "خطأ: الرجاء ملء حميع الحقول"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  try:
+    _ = float(args['cost'])
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة التكلفة غير صحيحة"}), "error")
-    return redirect(f"/property/{property_id}/improvements")
+    return redirect(f"/property/{property_id}/info")
+  if not is_date(args['improve_date']):
+    flash(json.dumps({"msg": "خطأ:تاريخ غير صحيح"}), "error")
+    return redirect(f"/property/{property_id}/info")
   edit_property_improvements(args)
   flash(json.dumps({"msg": "عًدٍّل التحسين"}), "success")
-  return redirect(f"/property/{property_id}/improvements")
+  return redirect(f"/property/{property_id}/info")
+
+@app.route('/property/<int:property_id>/sell_payments/<int:id>/delete', methods=["POST"])
+def property_improvement_delete(id, property_id):
+  try:
+    property_id = int(property_id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم العقار غير صحيح"}), "error")
+    return redirect(f"/property")
+  try:
+    id = int(id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم التحسين غير صحيح"}), "error")
+    return redirect(f"/property{property_id}/info")
+  if not is_property(property_id):
+    flash(json.dumps({"msg": "خطأ: العقار غير موجود"}), "error")
+    return redirect(f"/property")
+  if not is_improvement(id):
+    flash(json.dumps({"msg": "خطأ: التحسين غير موجود"}), "error")
+    return redirect(f"/property/{property_id}/info")
+  delete_property_improvement(id)
+  flash(json.dumps({"msg": "حُذِف التحسين"}), "warning")
+  return redirect(f"/property/{property_id}/info")
+
 
 # Customer
 @app.route('/customer')
 def customer():  
-  return render_template('customer.html', title='الزبائن - الأرصدة',  customer=Customers().customer_html_dict())
+  return render_template('customer.html', title='الزبائن - الأرصدة')
 
 @app.route('/customer/add', methods=["POST"])
 def customer_add():
@@ -596,14 +677,17 @@ def customer_add():
 @app.route('/customer/<int:id>/edit', methods=["POST"])
 def customer_edit(id):
   args = dict(request.form)
-  if not args.get('name', '').strip():
-    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
-    return redirect("/customer")
   try:
     args['id'] = int(id)
   except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم زبون غير صحيح"}), "error")
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير صحيح"}), "error")
     return redirect(f"/customer")
+  if not is_customer(id):
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير موجود"}), "error")
+    return redirect(f"/customer")
+  if not args.get('name', '').strip():
+    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
+    return redirect("/customer")
   edit_customer(args)
   flash(json.dumps({"msg": "عُِدٍّل الزبون"}), "success")
   return redirect(f"/customer/{id}/records")
@@ -615,144 +699,131 @@ def customer_delete(id):
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم زبون غير صحيح"}), "error")
     return redirect(f"/customer")
+  if not is_customer(id):
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير موجود"}), "error")
+    return redirect(f"/customer")
   delete_customer(id)
   flash(json.dumps({"msg": "حُذِفَ الزبون"}), "success")
   return redirect(f"/customer")
 
-@app.route('/customer/delete', methods=["POST"])
-def customers_delete():
-  delete_customers()
-  flash(json.dumps({"msg": "حُذِفَ الزبائن"}), "success")
-  return redirect(f"/customer")
+# @app.route('/customer/delete', methods=["POST"])
+# def customers_delete():
+#   delete_customers()
+#   flash(json.dumps({"msg": "حُذِفَ الزبائن"}), "success")
+  # return redirect(f"/customer")
 
 @app.route('/customer/<int:id>/records')
 def customer_records(id):  
   try:
-    id = int(id)
+    _ = int(id)
   except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم عقار غير صحيح"}), "error")
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير صحيح"}), "error")
     return redirect(f"/customer")
-  print(Customers().get_customer_by_id_with_balance(id))
-  print(CustomerRecord().get_customer_records_by_id(id))
-  return render_template('customer_record.html', title='الزبائن - الأرصدة',  customer=Customers().get_customer_by_id_with_balance(id), records = CustomerRecord().get_customer_records_by_id(id))
+  if not is_customer(id):
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير موجود"}), "error")
+    return redirect(f"/customer")
+  customer_dict=Customers().customer_record_html_dict(id)
+  print(customer_dict)
+  return render_template('customer_record.html', title='الزبائن - الأرصدة', customer_dict=customer_dict)
 
-@app.route('/customer/<int:id>/records/add', methods=["POST"])
-def customer_record_add(id):
+@app.route('/customer/<int:customer_id>/records/add', methods=["POST"])
+def customer_record_add(customer_id):
   args = dict(request.form)
-  if not args.get('amount', '').strip():
+  try:
+    args['customer_id'] = int(customer_id)
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير صحيح"}), "error")
+    return redirect(f"/customer")
+  if not is_customer(customer_id):
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير موجود"}), "error")
+    return redirect(f"/customer")
+  if not (args.get('amount', '').strip() or args.get('type', '').strip() or args.get('record_date', '').strip()):
     flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
-    return redirect(f"/customer/{id}/records")
-  args['customer_id'] = id
+    return redirect(f"/customer/{customer_id}/records")
+  try:
+    _ = float(args['amount'])
+  except (ValueError, TypeError, KeyError):
+    flash(json.dumps({"msg": "خطأ: الكمية غير صحيحة"}), "error")
+    return redirect(f"/customer/{customer_id}/records")
+  if not is_date(args['record_date']):
+    flash(json.dumps({"msg": "خطأ: تاريخ غير صحيح"}), "error")
+    return redirect(f"/customer/{customer_id}/records")
+  if args['type'] not in ['for_us', 'for_them']:
+    flash(json.dumps({"msg": "خطأ: نوع الكمية غير صحيح"}), "error")
+    return redirect(f"/customer/{customer_id}/records")
   add_customer_record(args)
   flash(json.dumps({"msg": "أُضيف السجل"}), "success")
-  return redirect(f"/customer/{id}/records")
+  return redirect(f"/customer/{customer_id}/records")
 
-@app.route('/customer/<int:id>/records/<int:record_id>/edit', methods=["POST"])
-def customer_record_edit(id, record_id):
+@app.route('/customer/<int:customer_id>/records/<int:id>/edit', methods=["POST"])
+def customer_record_edit(id, customer_id):
   args = dict(request.form)
-  if not args.get('amount', '').strip():
-    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
-    return redirect(f"/customer/{id}/records")
   try:
-    args['customer_id'] = int(id)
+    _ = int(customer_id)
   except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم زبون غير صحيح"}), "error")
+    flash(json.dumps({"msg": "خطأ: رقم الزبون غير صحيح"}), "error")
     return redirect(f"/customer")
   try:
-    args['id'] = int(record_id)
+    args['id'] = int(id)
   except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
+    flash(json.dumps({"msg": "خطأ: رقم سجل غير صحيح"}), "error")
+    return redirect(f"/customer")
+  if not is_customer(customer_id):
+    flash(json.dumps({"msg": "خطأ: الزبون غير موجود"}), "error")
+    return redirect(f"/customer")
+  if not is_customer_record(id):
+    flash(json.dumps({"msg": "خطأ: السجل غير موجود"}), "error")
     return redirect(f"/customer{id}/records")
+  if not (args.get('amount', '').strip() or args.get('type', '').strip() or args.get('record_date', '').strip()):
+    flash(json.dumps({"msg": "خطأ: الرجاء ملئ جميع الحقول الإجبارية"}), "error")
+    return redirect(f"/customer/{id}/records")
+  if not is_date(args['record_date']):
+    flash(json.dumps({"msg": "خطأ: تاريخ غير صحيح"}), "error")
+    return redirect(f"/customer/{id}/records")
+  if args['type'] not in ['for_us', 'for_them']:
+    flash(json.dumps({"msg": "خطأ: نوع الكمية غير صحيح"}), "error")
+    return redirect(f"/customer/{id}/records")
   edit_customer_record(args)
   flash(json.dumps({"msg": "عُِدٍّل السجل"}), "success")
   return redirect(f"/customer/{id}/records")
 
-@app.route('/customer/<int:id>/records/<int:record_id>/delete', methods=["POST"])
-def customer_record_delete(id, record_id):
+@app.route('/customer/<int:customer_id>/records/<int:id>/delete', methods=["POST"])
+def customer_record_delete(id, customer_id):
   try:
-    id = int(id)
+    _ = int(customer_id)
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: رقم زبون غير صحيح"}), "error")
     return redirect(f"/customer")
   try:
-    record_id = int(record_id)
+    _ = int(id)
   except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم سحل غير صحيح"}), "error")
+    flash(json.dumps({"msg": "خطأ: رقم سجل غير صحيح"}), "error")
     return redirect(f"/customer{id}/records")
-  delete_customer_record(record_id)
-  flash(json.dumps({"msg": "حُذِفَ السجل"}), "success")
-  return redirect(f"/customer/{id}/records")
-
-@app.route('/customer/<int:id>/records/delete', methods=["POST"])
-def customer_records_delete(id):
-  try:
-    id = int(id)
-  except (ValueError, TypeError, KeyError):
-    flash(json.dumps({"msg": "خطأ: رقم زبون غير صحيح"}), "error")
+  if not is_customer(customer_id):
+    flash(json.dumps({"msg": "خطأ: الزبون غير موجود"}), "error")
     return redirect(f"/customer")
-  delete_customer_records(id)
-  flash(json.dumps({"msg": "حُذِفَت السجلّات"}), "success")
-  return redirect(f"/customer")
+  if not is_customer_record(id):
+    flash(json.dumps({"msg": "خطأ: السجل غير موجود"}), "error")
+    return redirect(f"/customer{id}/records")
+  delete_customer_record(id)
+  flash(json.dumps({"msg": "حُذِفَ السجل"}), "success")
+  return redirect(f"/customer/{customer_id}/records")
+
+# @app.route('/customer/<int:id>/records/delete', methods=["POST"])
+# def customer_records_delete(id):
+#   try:
+#     id = int(id)
+#   except (ValueError, TypeError, KeyError):
+#     flash(json.dumps({"msg": "خطأ: رقم زبون غير صحيح"}), "error")
+#     return redirect(f"/customer")
+#   delete_customer_records(id)
+#   flash(json.dumps({"msg": "حُذِفَت السجلّات"}), "success")
+#   return redirect(f"/customer")
 
 @app.route('/crop')
 def crop():
-  return render_template("crop.html", title="المحاصيل", crop=Crop().crop_html_dict(data=False), property=Properties().property_html_dict())
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  return render_template("404.html")
+  return render_template("crop.html", title="المحاصيل", crop=Crop().crop_html_dict, property=Properties().property_html_dict())
 
 
 

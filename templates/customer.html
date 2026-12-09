@@ -1,6 +1,7 @@
 {% extends "layout.html" %}
 {% block trade %}
 
+{% set customer = app['content']['sections']['customer'] %}
 {% set ok = customer['status'] != 'error' %}
 {# {% set price = truck['base'] if ok else 0 %} #}
 {% set records = customer.get('content', []) if ok else [] %}
@@ -23,12 +24,12 @@
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#recordModal" onclick="openAdd()">
       <i class="ti ti-plus me-1"></i>إضافة زبون
     </button>
-    {% if records %}
+    {# {% if records %}
     <button class="btn btn-danger" data-bs-toggle="modal" data-text="حميع الزبائن" data-bs-target="#deleteModal"
       onclick="openDelete(this)">
       <i class="ti ti-trash me-1"></i>حذف كل الزبائن
     </button>
-    {% endif %}
+    {% endif %} #}
   </div>
 </div>
 
@@ -41,7 +42,7 @@
           <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-coin fs-2"></i></span></div>
           <div class="col">
             <div class="text-secondary">لنا</div>
-            <div class="h2 mb-0">{{ '{:,.2f}'.format(-customer['for_us']) }}$</div>
+            <div class="h2 mb-0">{{ customer['for_us'] | money.comma }}$</div>
           </div>
         </div>
       </div>
@@ -51,17 +52,10 @@
     <div class="card card-sm">
       <div class="card-body">
         <div class="row align-items-center">
-          <div class="col-auto">
-            <span class="avatar {{ 'bg-green-lt' if truck['profit'] >= 0 else 'bg-red-lt' }}">
-              <i class="ti {{ 'ti-trending-up' if truck['profit'] >= 0 else 'ti-trending-down' }} fs-2"></i>
-            </span>
-          </div>
-          <div class="col">
             <div class="text-secondary">لهم</div>
-            <div class="h2 mb-0 {{ 'text-green' if truck['profit'] >= 0 else 'text-red' }}">
-              <span dir="ltr">{{ '{:,.2f}'.format(customer['for_them']) }}</span>$
+            <div class="h2 mb-0">
+              <span dir="ltr">{{ customer['for_them'] | money.comma }}</span>$
             </div>
-          </div>
         </div>
       </div>
     </div>
@@ -72,9 +66,9 @@
         <div class="row align-items-center">
           <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-chart-line fs-2"></i></span></div>
           <div class="col">
-            <div class="text-secondary">الإجمالي</div>
-            <div class="h2 mb-0 {{ 'text-red' if -customer['for_us'] - customer['for_them'] < 0 else '' }}">
-              <span dir="ltr">{{ '{:,.2f}'.format(-customer['for_us'] - customer['for_them']) }}</span>$
+            <div class="text-secondary">الحاصل</div>
+            <div class="h2 mb-0 {{ 'text-red' if customer['for_us'] - customer['for_them'] < 0 else '' }}">
+              <span dir="ltr">{{ (customer['for_us'] - customer['for_them']) | money.comma }}</span>$
             </div>
           </div>
         </div>
@@ -97,7 +91,7 @@
           <th>اسم الزبون</th>
           <th>لنا</th>
           <th>لهم</th>
-          <th>الاجمالي</th>
+          <th>الحاصل</th>
           <th>ملاحظات</th>
           <th class="w-1"></th>
         </tr>
@@ -110,20 +104,20 @@
             {{ r['name'] }}
           </td>
           <td>
-            <span dir="ltr">{{ '{:,.2f}'.format(-r['balance']['for_us']) }}$</span>
+            <span dir="ltr">{{ r['balance']['for_us'] | money.comma  }}$</span>
           </td>
           <td>
-            <span dir="ltr">{{ '{:,.2f}'.format(r['balance']['for_them']) }}$</span>
+            <span dir="ltr">{{ r['balance']['for_them'] | money.comma }}$</span>
           </td>
           <td>
-            {% if -r['balance']['for_us'] - r['balance']['for_them'] < 0 %} <span class="badge bg-red-lt text-red fs-5">
+            {% if r['balance']['for_us'] - r['balance']['for_them'] < 0 %} <span class="badge bg-red-lt text-red fs-5">
               <i class="ti ti-arrow-down-right me-1"></i>
-              <span dir="ltr">{{ '{:,.2f}'.format(-r['balance']['for_us'] - r['balance']['for_them']) }}$</span>
+              <span dir="ltr">{{ (r['balance']['for_us'] - r['balance']['for_them']) | money.comma }}$</span>
               </span>
               {% else %}
               <span class="badge bg-green-lt text-green fs-5">
                 <i class="ti ti-arrow-up-right me-1"></i>
-                <span dir="ltr">{{ '{:,.2f}'.format(-r['balance']['for_us'] - r['balance']['for_them']) }}$</span>
+                <span dir="ltr">{{ (r['balance']['for_us'] - r['balance']['for_them']) | money.comma }}$</span>
               </span>
               {% endif %}
           </td>
@@ -148,7 +142,7 @@
   {% endif %}
 </div>
 
-<!-- Add / Edit modal -->
+<!-- Add modal -->
 <div class="modal modal-blur fade" id="recordModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <form method="post" id="recordForm" class="modal-content">
@@ -174,7 +168,7 @@
   </div>
 </div>
 
-<!-- Delete confirmation modal -->
+{# <!-- Delete confirmation modal -->
 <div class="modal modal-blur fade" id="deleteModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <form method="post" id="deleteForm" class="modal-content">
@@ -198,7 +192,7 @@
       </div>
     </form>
   </div>
-</div>
+</div> #}
 
 <script>
   const form = document.getElementById('recordForm');
@@ -209,23 +203,23 @@
     document.getElementById('recordModalTitle').textContent = 'إضافة زبون';
     document.getElementById('f_name').value = btn.dataset.name;
   }
-  function openEdit(btn) {
-    form.action = '/customer/' + btn.dataset.id + '/edit';
-    document.getElementById('recordModalTitle').textContent = 'تعديل زبون';
-    document.getElementById('f_month').value = btn.dataset.month;
-    document.getElementById('f_profit').value = btn.dataset.profit;
-    document.getElementById('f_notes').value = btn.dataset.notes;
-  }
-  function openDelete(btn) {
-    if (btn.dataset.text == "حميع الزبائن") {
-      deleteForm.action = '/customer/delete';
-    } else {
-      deleteForm.action = '/customer/' + btn.dataset.id + '/delete';
+  // function openEdit(btn) {
+  //   form.action = '/customer/' + btn.dataset.id + '/edit';
+  //   document.getElementById('recordModalTitle').textContent = 'تعديل زبون';
+  //   document.getElementById('f_month').value = btn.dataset.month;
+  //   document.getElementById('f_profit').value = btn.dataset.profit;
+  //   document.getElementById('f_notes').value = btn.dataset.notes;
+  // }
+  // function openDelete(btn) {
+  //   if (btn.dataset.text == "حميع الزبائن") {
+  //     deleteForm.action = '/customer/delete';
+  //   } else {
+  //     deleteForm.action = '/customer/' + btn.dataset.id + '/delete';
 
-    }
-    document.getElementById("text").textContent = btn.dataset.text
-    document.getElementById('deleteMonth').textContent = btn.dataset.month;
-  }
+  //   }
+  //   document.getElementById("text").textContent = btn.dataset.text
+  //   document.getElementById('deleteMonth').textContent = btn.dataset.month;
+  // }
 </script>
 
 {% endblock %}

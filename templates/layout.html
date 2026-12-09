@@ -67,7 +67,7 @@
             {{ stat('الأرباح', app['total_profit'], 'trending-up', 'green', profit_tone) }}
             {{ stat('الرصيد المعلق', app['total_frozen_money'] , 'wallet', 'purple') }}
             {{ stat('الصندوق', app['content']['starting_base'] + app['total_profit'] - app['total_frozen_money'] , 'wallet', 'purple') }}
-            {{ stat('إجمالي رأس المال', app['content']['starting_base'] + app['total_profit'] , 'wallet', 'purple') }}
+            {{ stat('إجمالي رأس المال', app['content']['starting_base'] + app['total_profit'] , 'wallet', 'purple', profit_tone) }}
           </div>
         </div>
 

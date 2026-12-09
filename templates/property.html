@@ -77,6 +77,51 @@
       </div>
     </div>
   </div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-chart-line fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">مُباع</div>
+            <div class="h2 mb-0">
+              <span dir="ltr">{{ property['selled'] | money.comma }}</span>$
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-chart-line fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">مقبوض من البيع</div>
+            <div class="h2 mb-0">
+              <span dir="ltr">{{ property['payed'] | money.comma }}</span>$
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-chart-line fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">الواجب تسديده</div>
+            <div class="h2 mb-0">
+              <span dir="ltr">{{ property['payments_remainding'] | money.comma }}</span>$
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Records -->
@@ -110,7 +155,7 @@
               <div class="text-secondary small"><i class="ti ti-map-pin me-1"></i>{{ r['address'] }}</div>
             </td>
 
-            <td class="text-nowrap"><span dir="ltr">{{ (r['buy_price'] + r['cost']) | money.comma }}$</span></td>
+            <td class="text-nowrap"><span dir="ltr">{{ (r['buy_price'] + r['costs']) | money.comma }}$</span></td>
 
             <td class="text-nowrap">
               {% if sold %}
@@ -122,7 +167,7 @@
 
             <td>
               {% if sold %}
-              {% set diff = r['sell_price'] - r['buy_price'] - r['cost']%}
+              {% set diff = r['sell_price'] - r['buy_price'] - r['costs']%}
               <span class="badge {{ 'bg-green-lt text-green' if diff >= 0 else 'bg-red-lt text-red' }} fs-5">
                 <i class="ti {{ 'ti-arrow-up-right' if diff >= 0 else 'ti-arrow-down-right' }} me-1"></i>
                 <span dir="ltr">{{ diff | money.comma }}$</span>

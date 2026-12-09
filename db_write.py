@@ -148,7 +148,7 @@ def edit_property(property):
       (
         property["description"],
         property["address"],
-        property["buy_price"],
+        money_to_db(property.get("buy_price", None)) if property.get("buy_price", None) else property.get("buy_price", None),
         property["seller_name"],
         money_to_db(property.get("sell_price", None)) if property.get("sell_price", None) else property.get("sell_price", None),
         property.get("buyer_name", None),
@@ -163,31 +163,37 @@ def edit_property(property):
 def sell_property(record):
   with get_conn() as conn:
     cur = conn.cursor()
-    cur.execute('UPDATE property SET buyer_name = ?, sell_price = ?, sell_date = ? WHERE id = ?', (record['buyer_name'], money_to_db(record['sell_price']), record['sell_date'], record['id']))
+    cur.execute('UPDATE property SET buyer_name = ?, sell_price = ?, sell_date = ? WHERE id = ?', 
+    (
+      record['buyer_name'], 
+      money_to_db(record.get("sell_price", None)) if record.get("sell_price", None) else record.get("sell_price", None), 
+      record['sell_date'], 
+      record['id'])
+    )
   
 def delete_property(id):
   with get_conn() as conn:
     cur = conn.cursor()
     cur.execute('DELETE FROM property WHERE id=?', (id,))
-  delete_property_improvements(id)
+  # delete_property_improvements(id)
   
 def add_property_improvements(property_improvements):
   with get_conn() as conn:
     cur = conn.cursor()
     cur.execute('''
       INSERT INTO property_improvement (
+        property_id,
         description,
         cost,
         improve_date,
-        property_id,
         notes
       ) VALUES (?,?,?,?,?)
       ''',
       (
-        property_improvements.get("description", None),
-        property_improvements.get("cost", None),
-        property_improvements.get("improve_date", None),
         property_improvements.get("property_id", None),
+        property_improvements.get("description", None),
+        money_to_db(property_improvements.get("cost", None)) if property_improvements.get("cost", None) else property_improvements.get("cost", None),
+        property_improvements.get("improve_date", None),
         property_improvements.get("notes", None),
       )
     )
@@ -207,23 +213,43 @@ def edit_property_improvements(property_improvements):
     cur = conn.cursor()
     cur.execute('''
       UPDATE property_improvement  SET
+        property_id = ?,
         description = ?,
         cost = ?,
         improve_date = ?,
-        property_id = ?,
         notes = ?
         WHERE id = ?
       ''',
       (
-        property_improvements["description"],
-        property_improvements["cost"],
-        property_improvements["improve_date"],
-        property_improvements["property_id"],
-        property_improvements["notes"],
-        property_improvements["id"]
+        property_improvements.get("property_id", None),
+        property_improvements.get("description", None),
+        money_to_db(property_improvements.get("cost", None)) if property_improvements.get("cost", None) else property_improvements.get("cost", None),
+        property_improvements.get("improve_date", None),
+        property_improvements.get("notes", None),
+        property_improvements.get("id", None),
       )
     )
   
+def add_property_sell_payments(property_sell_payments):
+  current_property_payments = 0
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      INSERT INTO property_sell_payments (
+        property_id,
+        payment,
+        payment_date,
+        notes
+      ) VALUES (?,?,?,?)
+      ''',
+      (
+        property_sell_payments.get("property_id", None),
+        money_to_db(property_sell_payments.get("payment", None)) if property_sell_payments.get("payment", None) else property_sell_payments.get("payment", None),
+        property_sell_payments.get("payment_date", None),
+        property_sell_payments.get("notes", None),
+      )
+    )
+
 def add_customer(customer):
   with get_conn() as conn:
     cur = conn.cursor()
@@ -234,7 +260,7 @@ def add_customer(customer):
       ) VALUES (?,?)
       ''',
       (
-        customer.get("name"),
+        customer.get("name", None),
         customer.get("notes", None),
       )
     )
@@ -249,8 +275,8 @@ def edit_customer(customer):
         WHERE id = ?
       ''',
       (
-        customer["name"],
-        customer["notes"],
+        customer.get("name", None),
+        customer.get("notes", None),
         customer["id"]
       )
     )
@@ -273,15 +299,17 @@ def add_customer_record(record):
       INSERT INTO customer_record (
         customer_id,
         amount,
+        type,
         record_date,
         notes
-      ) VALUES (?,?,?,?)
+      ) VALUES (?,?,?,?,?)
       ''',
       (
-        record.get("customer_id"),
-        record.get("amount"),
-        record.get("record_date"),
-        record.get("notes", None),
+        record.get("customer_id", None),
+        money_to_db(record.get("amount", None)) if record.get("amount", None) else record.get("amount", None),
+        record.get("type", None),
+        record.get("record_date", None),
+        record.get("notes", None)
       )
     )
   
@@ -291,12 +319,14 @@ def edit_customer_record(record):
     cur.execute('''
       UPDATE customer_record  SET
         amount = ?,
+        type = ?,
         record_date = ?,
         notes = ?
         WHERE id = ?
       ''',
       (
-        record["amount"],
+        money_to_db(record.get("amount", None)) if record.get("amount", None) else record.get("amount", None),
+        record["type"],
         record["record_date"],
         record["notes"],
         record["id"]
