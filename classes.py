@@ -102,7 +102,7 @@ class Properties(PropertiesImprovements, PropertySellPayments):
       pwc = self.get_property_with_cost_and_payments_by_property_id(p['id'])
       tb = pwc['buy_price'] + pwc['costs']
       if pwc['sell_price'] and pwc['payments'] > tb:
-        profit += pwc['sell_price'] - pwc['payments']
+        profit += pwc['payments'] - tb
     return profit
   
   @property
@@ -111,10 +111,9 @@ class Properties(PropertiesImprovements, PropertySellPayments):
     for p in self.property_table:
       pwc = self.get_property_with_cost_and_payments_by_property_id(p['id'])
       tb = pwc['buy_price'] + pwc['costs']
-      if p['sell_price'] and tb > pwc['payments']:
+      if p['sell_price'] and pwc['payments'] <= tb:
         frozen_money += tb - pwc['payments']
-      else:
-        frozen_money += tb
+        
     return frozen_money
   
   @property
@@ -156,15 +155,20 @@ class Properties(PropertiesImprovements, PropertySellPayments):
       else:
         content = 'خطأ: مشكلة في عدد العقارات.'
       return {
+        'icon': 'ti-building',
         'status': 'error',
         'content': content,
         'name': 'عقارات',
         'url': '/property',
         'frozen_money': 0,
         'profit': 0,
+        'selled': 0,
+        'payed': 0,
+        'payments_remainding': 0
       }
     else:
       return {
+        'icon': 'ti-building',
         'status': 'success',
         'content': self.property_table_with_all_data,
         'name': 'عقارات',
@@ -259,6 +263,7 @@ class Customers(CustomerRecord):
       else:
         content = 'خطأ: مشكلة في عدد الزبائن.'
       return {
+        'icon': 'ti-users',
         'status': 'error',
         'content': content,
         'name': 'الزبائن',
@@ -269,6 +274,7 @@ class Customers(CustomerRecord):
     else:
       balance = self.get_total_balance
       return {
+        'icon': 'ti-users',
         'status': 'success',
         'content': self.get_customer_table_with_balance,
         'name': 'الزبائن',
@@ -282,28 +288,75 @@ class CropCosts:
   def __init__(self):
     super().__init__()
     self.crop_lot_costs_table = get_crop_lot_costs()
-
-
+    
+  def get_crop_costs_by_lot_id(self, lot_id):
+    rows = []
+    for r in self.crop_lot_costs_table:
+      if r['lot_id'] == lot_id:
+        rows.append(r)
+    return rows
+    
 class CropSell:
   def __init__(self):
     super().__init__()
     self.crop_lot_sell_table = get_crop_lot_sell()
 
+  def get_crop_sells_by_lot_id(self, lot_id):
+    rows = []
+    for r in self.crop_lot_sell_table:
+      if r['lot_id'] == lot_id:
+        rows.append(r)
+    return rows
+    
 class CropLot(CropSell, CropCosts):
   def __init__(self):
     super().__init__()
-    self.crop_lot = get_crop_lot()
+    self.crop_lot_table = get_crop_lot()
+
+  def get_crop_lots_with_all_data(self, crop_id=None):
+    lots = []
+    for l in self.crop_lot_table:
+      if crop_id:
+        if l['crop_id'] != crop_id:
+          continue
+      l_costs = self.get_crop_costs_by_lot_id(l['id'])
+      l_sells = self.get_crop_sells_by_lot_id(l['id'])
+      l['total_lot_base'] = l['weight_kg'] * l['price_per_kg']
+      l['total_lot_costs'] = sum([c['cost'] for c in l_costs])
+      l['total_lot_sells'] = sum([s['weight_kg'] * s['price_per_kg'] for s in l_sells])
+      l['total_lot_profit'] = sum([s['weight_kg'] * (s['price_per_kg'] - l['price_per_kg']) for s in l_sells])
+      l['lot_remainding_kg'] = l['weight_kg'] - sum([s['weight_kg'] for s in l_sells])
+      lots.append(l)
+    return lots
+
+  def get_crop_lots_with_all_data_by_crop_id(self, crop_id):
+    return self.get_crop_lots_with_all_data(crop_id)
+
 
 class Crop(CropLot):
   def __init__(self):
     super().__init__()
     self.crop_table = get_crop()
   
-  
   @property
   def total_base():
     pass
+  
+  @property
+  def crop_table_with_all_data(self):
+    rows = []
+    for c in self.crop_table:
+      c_lots = self.get_crop_lots_with_all_data_by_crop_id(c['id'])
+      c['total_crop_base'] = sum([l['weight_kg'] * l['price_per_kg'] for l in c_lots])
+      c['total_crop_sells'] = sum([l['total_lot_sells'] for l in c_lots])
+      c['total_crop_costs'] = sum([l['total_lot_costs'] for l in c_lots])
+      c['total_crop_profit'] = sum([l['total_lot_profit'] for l in c_lots])
+      rows.append(c)
+    return rows
+  @property
+  def total_crop_frozen_money(self):
     
+    return sum(c['total_crop_base'] for c in self.crop_table_with_all_data)
   @property
   def crop_html_dict(self):
     if len(self.crop_table) <= 0:
@@ -312,6 +365,7 @@ class Crop(CropLot):
       else:
         content = 'خطأ: مشكلة في عدد المحاصيل.'
       return {
+        'icon': 'ti-plant-2',
         'status': 'error',
         'content': content,
         'name': 'محاصيل',
@@ -320,19 +374,14 @@ class Crop(CropLot):
         'profit': 0
       }
     else:
-      data_test = [
-        {"name": "حنطة"}
-      ]
       return {
+        'icon': 'ti-plant-2',
         'status': 'success',
-        # 'content': self.property_table_with_all_data if data else None,
-        'content': data_test,
+        'content': self.crop_table_with_all_data,
         'name': 'محاصيل',
         'url': '/crop',
-        # 'base': self.total_base,
-        'base': 10000,
-        # 'profit': self.total_profit,
-        'profit': 5000,
+        'frozen_money': self.total_crop_frozen_money,
+        'profit': sum(c['total_crop_profit'] for c in self.crop_table_with_all_data),
       }
 
 # ===== App ===== 

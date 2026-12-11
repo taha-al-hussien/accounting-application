@@ -97,6 +97,7 @@
     </div>
   </div>
 
+  {% if sold %}
 
   <!-- سعر البيع -->
   <div class="col-md-3">
@@ -140,6 +141,8 @@
       </div>
     </div>
   </div>
+
+  <!-- مقبوص -->
   <div class="col-md-3">
     <div class="card card-sm">
       <div class="card-body">
@@ -147,14 +150,16 @@
           <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-coin fs-2"></i></span></div>
           <div class="col">
             <div class="text-secondary">مقبوض</div>
-            <div class="h3 mb-0"><span dir="ltr">{{ property['payments'] | money.comma }}</span>$</div>
+            <span dir="ltr"
+              class="badge {{ 'bg-green-lt text-green' if property['payments'] >= property['buy_price'] + property['costs'] else 'bg-red-lt text-red' }} fs-5">{{
+              property['payments'] | money.comma }}$</span>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-
+  <!-- متبقي -->
   <div class="col-md-3">
     <div class="card card-sm">
       <div class="card-body">
@@ -163,12 +168,20 @@
           <div class="col">
             <div class="text-secondary">متبقي</div>
             <div class="h3 mb-0">
-            <span dir="ltr">{{ property['payments_remainding'] |  money.comma }}</span>$</div>
+              {% if property['payments'] >= property['sell_price'] %}
+              <span>—</span>
+              {% else %}
+              <span dir="ltr" class="badge bg-red-lt text-red">{{ property['payments_remainding'] | money.comma
+                }}$</span>
+              {% endif %}
+
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
+  {% endif %}
 
 
 </div>
@@ -245,14 +258,17 @@
             }})</h3>
 
         </div>
+        {% if property['payments_remainding'] > 0 %}
+
         <div class="col-lg-10" dir="ltr">
-          <button dir="rtl" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#recordModal"
-            onclick="openAdd()">
+          <button dir="rtl" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal"
+            onclick="openPaymentAdd()">
             <i class="ti ti-plus me-1"></i>دفع قسط
           </button>
 
         </div>
 
+        {% endif %}
       </div>
       {% if property_sell_payments %}
       <div class="table-responsive">
@@ -283,21 +299,16 @@
               </td>
 
               <td class="text-nowrap">
+                {# print button: add it back once the receipt route exists #}
                 <button class="btn btn-icon btn-ghost-secondary fs-2" title="تعديل" data-bs-toggle="modal"
-                  data-bs-target="#recordModal" data-id="{{ r['id'] }}" data-month="{{ r['improve_date'] or '' }}"
-                  data-cost="{{ r['cost'] | money }}" data-description="{{ r['description'] or '' }}"
-                  data-notes="{{ r['notes'] or '' }}" onclick="openEdit(this)">
-                  <i class="ti ti-print"></i>
-                </button>
-                <button class="btn btn-icon btn-ghost-secondary fs-2" title="تعديل" data-bs-toggle="modal"
-                  data-bs-target="#recordModal" data-id="{{ r['id'] }}" data-month="{{ r['improve_date'] or '' }}"
-                  data-cost="{{ r['cost'] | money }}" data-description="{{ r['description'] or '' }}"
-                  data-notes="{{ r['notes'] or '' }}" onclick="openEdit(this)">
+                  data-bs-target="#paymentModal" data-id="{{ r['id'] }}" data-payment="{{ r['payment'] | money }}"
+                  data-date="{{ r['payment_date'] or '' }}" data-notes="{{ r['notes'] or '' }}"
+                  onclick="openPaymentEdit(this)">
                   <i class="ti ti-pencil"></i>
                 </button>
                 <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
-                  data-bs-target="#deleteImprovementModal" data-id="{{ r['id'] }}"
-                  data-description="{{ r['description'] or '' }}" onclick="openDelete(this)">
+                  data-bs-target="#deleteRecordModal" data-id="{{ r['id'] }}"
+                  data-label="{{ r['payment'] | money.comma }}$" onclick="openDelete(this, 'sell_payments')">
                   <i class="ti ti-trash"></i>
                 </button>
               </td>
@@ -379,8 +390,8 @@
                   <i class="ti ti-pencil"></i>
                 </button>
                 <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
-                  data-bs-target="#deleteImprovementModal" data-id="{{ r['id'] }}"
-                  data-description="{{ r['description'] or '' }}" onclick="openDelete(this)">
+                  data-bs-target="#deleteRecordModal" data-id="{{ r['id'] }}"
+                  data-label="{{ r['description'] or 'بدون وصف' }}" onclick="openDelete(this, 'improvements')">
                   <i class="ti ti-trash"></i>
                 </button>
               </td>
@@ -420,8 +431,9 @@
           <div class="col-md-6">
             <label class="form-label required">سعر البيع</label>
             <div class="input-group">
-              <input type="number" step="0.01" min="0" name="sell_price" id="sellPrice" data-buy="{{ total_cost }}"
+              <input type="number" step="0.01" min="0.01" name="sell_price" id="sellPrice" data-buy="{{ total_cost }}"
                 class="form-control" dir="ltr" required>
+              <input type="hidden" name="buy_price" value="{{ property['buy_price'] }}">
               <span class="input-group-text">$</span>
             </div>
           </div>
@@ -470,7 +482,7 @@
           <div class="col-md-4">
             <label class="form-label required">سعر الشراء</label>
             <div class="input-group">
-              <input type="numdateber" step="0.01" min="0" name="buy_price" class="form-control" dir="ltr"
+              <input type="number" step="0.01" min="0.01" name="buy_price" class="form-control" dir="ltr"
                 value="{{ property['buy_price'] | money }}" required>
               <span class="input-group-text">$</span>
             </div>
@@ -498,7 +510,7 @@
           <div class="col-md-4">
             <label class="form-label required">سعر البيع</label>
             <div class="input-group">
-              <input type="number" step="0.01" min="0" name="sell_price" class="form-control" dir="ltr"
+              <input type="number" step="0.01" min="0.01" name="sell_price" class="form-control" dir="ltr"
                 value="{{ property['sell_price'] | money }}" required>
               <span class="input-group-text">$</span>
             </div>
@@ -573,7 +585,8 @@
           <div class="col-md-4">
             <label class="form-label required">التكلفة</label>
             <div class="input-group">
-              <input type="number" step="0.01" min="0" name="cost" class="form-control" id="f_cost" dir="ltr" required>
+              <input type="number" step="0.01" min="0.01" name="cost" class="form-control" id="f_cost" dir="ltr"
+                required>
               <span class="input-group-text">$</span>
             </div>
           </div>
@@ -595,33 +608,34 @@
   </div>
 </div>
 
-<!-- ===== New / Edit Property Payment modal ===== -->
-<div class="modal modal-blur fade" id="recordModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
-    <form method="post" id="recordForm" action="" class="modal-content">
+<!-- ===== New / Edit sell payment modal ===== -->
+<div class="modal modal-blur fade" id="paymentModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" id="paymentForm" action="" class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title">
-          <i class="ti ti-tools me-1"></i>
-          <span id="recordModalTitle">دفع قسط</span>
+          <i class="ti ti-cash me-1"></i>
+          <span id="paymentModalTitle">دفع قسط</span>
         </h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <div class="row g-3">
-          <div class="col-md-4">
+          <div class="col-md-6">
             <label class="form-label required">قيمة القسط</label>
             <div class="input-group">
-              <input type="number" step="0.01" min="0" name="cost" class="form-control" id="f_cost" dir="ltr" required>
+              <input type="number" step="0.01" min="0.01" name="payment" id="p_amount" class="form-control" dir="ltr"
+                inputmode="decimal" required>
               <span class="input-group-text">$</span>
             </div>
           </div>
-          <div class="col-md-4">
-            <label class="form-label">تاريخ الدفع</label>
-            <input type="date" name="improve_date" id="f_month" class="form-control">
+          <div class="col-md-6">
+            <label class="form-label required">تاريخ الدفع</label>
+            <input type="date" name="payment_date" id="p_date" class="form-control" required>
           </div>
           <div class="col-12">
             <label class="form-label">ملاحظات</label>
-            <textarea id="f_notes" name="notes" rows="3" class="form-control"></textarea>
+            <textarea name="notes" id="p_notes" rows="3" class="form-control"></textarea>
           </div>
         </div>
       </div>
@@ -633,16 +647,15 @@
   </div>
 </div>
 
-{# 
-<!-- ===== Delete modal (تحسين واحد أو الكل) ===== -->
-<div class="modal modal-blur fade" id="deleteImprovementModal" tabindex="-1" aria-hidden="true">
+<!-- ===== Delete modal (one improvement or one payment) ===== -->
+<div class="modal modal-blur fade" id="deleteRecordModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <form method="post" action="" id="deleteForm" class="modal-content">
       <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
       <div class="modal-status bg-danger"></div>
       <div class="modal-body text-center py-4">
         <i class="ti ti-alert-triangle text-danger mb-2" style="font-size: 3rem;"></i>
-        <h3 id="deleteTitle">حذف التحسين</h3>
+        <h3 id="deleteTitle"></h3>
         <div class="text-secondary" id="deleteMessage"></div>
       </div>
       <div class="modal-footer">
@@ -657,26 +670,28 @@
     </form>
   </div>
 </div>
- #}
 
 <script>
-  const form = document.getElementById('recordForm');
+  const base = '/property/{{ property['id'] }}';
+  const improvementForm = document.getElementById('recordForm');
+  const paymentForm = document.getElementById('paymentForm');
   const deleteForm = document.getElementById('deleteForm');
-  const improvementsBase = '/property/{{ property['id'] }}/improvements/';
-  const paymentsBase = '/property/{{ property['id'] }}/improvements/';
+
+  // today as YYYY-MM-DD in the local time zone
   function today() {
     return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   }
 
+  // ---------- improvements ----------
   function openAdd() {
-    form.action = improvementsBase + 'add';
+    improvementForm.action = base + '/improvements/add';
     document.getElementById('recordModalTitle').textContent = 'إضافة تحسين';
-    form.reset();
+    improvementForm.reset();
     document.getElementById('f_month').value = today();
   }
 
   function openEdit(btn) {
-    form.action = improvementsBase + String(btn.dataset.id) + '/edit';
+    improvementForm.action = base + '/improvements/' + btn.dataset.id + '/edit';
     document.getElementById('recordModalTitle').textContent = 'تعديل التحسين';
     document.getElementById('f_description').value = btn.dataset.description;
     document.getElementById('f_month').value = btn.dataset.month;
@@ -684,21 +699,30 @@
     document.getElementById('f_notes').value = btn.dataset.notes;
   }
 
-  // openDelete(btn) = حذف تحسين واحد ، openDelete() بلا وسيط = حذف كل التحسينات
-  function openDelete(btn, e) {
-    const title = document.getElementById('deleteTitle');
-    const msg = document.getElementById('deleteMessage');
-    if (btn) {
-      deleteForm.action = improvementsBase + btn.dataset.id + '/delete';
-      title.textContent = 'حذف التحسين';
-      msg.textContent = 'سيتم حذف التحسين "' + btn.dataset.description +
-        '" نهائياً، ولا يمكن التراجع عن ذلك.';
-    }
-    // else {
-    //   deleteForm.action = improvementsBase + 'delete';
-    //   title.textContent = 'حذف كل التحسينات';
-    //   msg.textContent = 'سيتم حذف جميع تحسينات هذا العقار ({{ property_improvements | length }}) نهائياً، ولا يمكن التراجع عن ذلك.';
-    // }
+  // ---------- sell payments ----------
+  function openPaymentAdd() {
+    paymentForm.action = base + '/sell_payments/add';
+    document.getElementById('paymentModalTitle').textContent = 'دفع قسط';
+    paymentForm.reset();
+    document.getElementById('p_date').value = today();
+  }
+
+  function openPaymentEdit(btn) {
+    paymentForm.action = base + '/sell_payments/' + btn.dataset.id + '/edit';
+    document.getElementById('paymentModalTitle').textContent = 'تعديل الدفعة';
+    document.getElementById('p_amount').value = btn.dataset.payment;
+    document.getElementById('p_date').value = btn.dataset.date;
+    document.getElementById('p_notes').value = btn.dataset.notes;
+  }
+
+  // ---------- one delete modal for both lists ----------
+  // kind = 'improvements' or 'sell_payments'
+  function openDelete(btn, kind) {
+    const name = kind === 'sell_payments' ? 'الدفعة' : 'التحسين';
+    deleteForm.action = base + '/' + kind + '/' + btn.dataset.id + '/delete';
+    document.getElementById('deleteTitle').textContent = 'حذف ' + name;
+    document.getElementById('deleteMessage').textContent =
+      'سيتم حذف ' + name + ' "' + btn.dataset.label + '" نهائياً، ولا يمكن التراجع عن ذلك.';
   }
 </script>
 

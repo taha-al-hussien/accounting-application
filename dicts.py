@@ -4,6 +4,7 @@ def get_truck_dict():
   truck = get_truck()
   if not truck:
     return {
+      'icon': 'ti-truck-delivery',
       'status': 'error',
       'content': 'خطأ: لم تُشترى القاطرة بعد.',
       'name': 'القاطرة',
@@ -14,6 +15,7 @@ def get_truck_dict():
   else:
     rows = get_truck_profit()
     return {
+      'icon': 'ti-truck-delivery',
       'status': 'success',
       'content': rows,
       'name': 'القاطرة',
@@ -26,6 +28,7 @@ def get_mixer_dict():
   mixer = get_mixer()
   if not mixer:
     return {
+      'icon': 'ti-blender',
       'status': 'error',
       'content': 'خطأ: لم تُشترى الجبّالة بعد.',
       'name': 'الجبّالة',
@@ -36,6 +39,7 @@ def get_mixer_dict():
   else:
     rows = get_mixer_profit()
     return {
+      'icon': 'ti-blender',
       'status': 'success',
       'content': rows,
       'name': 'الجبّالة',
@@ -48,6 +52,7 @@ def get_block_factory_dict():
   block_factory = get_block_factory()
   if not block_factory:
     return {
+      'icon': 'ti-building-factory',
       'status': 'error',
       'content': 'خطأ: لم يُشترى معمل البلوك بعد.',
       'name': 'معمل البلوك',
@@ -58,6 +63,7 @@ def get_block_factory_dict():
   else:
     rows = get_block_factory_profit()
     return {
+      'icon': 'ti-building-factory',
       'status': 'success',
       'content': rows,
       'name': 'معمل البلوك',
@@ -175,13 +181,14 @@ def get_crop_dict():
     }
 
 def get_projects_dict():
-  customer_record_rows = get_crop()
+  customer_record_rows = []
   if len(customer_record_rows) <= 0:
     if len(customer_record_rows) == 0:
       content = 'خطأ: لاتوجد تعهدات بعد.'
     else:
       content = 'خطأ: مشكلة في عدد التعهدات.'
     return {
+      'icon': 'ti-briefcase',
       'status': 'error',
       'content': content,
       'name': 'تعهدات',

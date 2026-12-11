@@ -38,7 +38,8 @@
           <!-- Title -->
           <div class="d-flex align-items-center gap-3 mb-3">
             <span class="avatar bg-primary-lt">
-              <i class="ti {{ 'ti-users' if is_customers else 'ti-truck-delivery' }} fs-2"></i>
+              {# <i class="ti {{ 'ti-users' if is_customers else 'ti-truck-delivery' }} fs-2"></i> #}
+              <i class="ti {{ trade['icon'] }} fs-2"></i>
             </span>
             <div class="flex-fill">
               <h3 class="card-title mb-0">{{ trade['name'] }}</h3>

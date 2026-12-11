@@ -232,7 +232,7 @@ def get_property_sell_payment_by_id(id):
   conn.close()
   return dict(row) if row else row
 
-def get_property_sell_payments_by_property_id(property_id=None):
+def get_property_sell_payments(property_id=None):
   conn = get_conn()
   cur = conn.cursor()
   rows = []

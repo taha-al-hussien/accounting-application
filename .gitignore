@@ -5,3 +5,4 @@ app.db
 app.db.bak
 test.py
 print_table.py
+test.json

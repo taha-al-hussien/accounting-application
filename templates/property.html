@@ -27,8 +27,9 @@
     </button>
   </div>
 </div>
-
 <!-- Summary: buy price, total profit, average -->
+{% if records %}
+
 <div class="row row-cards mb-4">
   <div class="col-md-4">
     <div class="card card-sm">
@@ -123,6 +124,8 @@
     </div>
   </div>
 </div>
+  
+{% endif %}
 
 <!-- Records -->
 <div class="card">
@@ -139,6 +142,8 @@
           <th>رأس المال</th>
           <th>سعر البيع</th>
           <th>الربح</th>
+          <th>المقبوض</th>
+          <th>الواجب تسديده</th>
           <th>المشتري</th>
           <th>ملاحظات</th>
           <th class="w-1"></th>
@@ -169,13 +174,33 @@
               {% if sold %}
               {% set diff = r['sell_price'] - r['buy_price'] - r['costs']%}
               <span class="badge {{ 'bg-green-lt text-green' if diff >= 0 else 'bg-red-lt text-red' }} fs-5">
-                <i class="ti {{ 'ti-arrow-up-right' if diff >= 0 else 'ti-arrow-down-right' }} me-1"></i>
                 <span dir="ltr">{{ diff | money.comma }}$</span>
               </span>
               {% else %}
               <span class="badge bg-yellow-lt text-yellow">لم تُبَع بعد</span>
               {% endif %}
             </td>
+
+            <td class="text-nowrap">
+              {% if sold %}
+              <span dir="ltr" class="badge {{ 'bg-green-lt text-green' if r['payments'] >= r['buy_price'] + r['costs'] else 'bg-red-lt text-red' }} fs-5">{{ r['payments'] | money.comma }}$</span>
+              {% else %}
+              <span class="text-secondary"></span>
+              {% endif %}
+            </td>
+
+            <td class="text-nowrap">
+              {% if sold %}
+                {% if r['payments'] >= r['sell_price'] %}
+                  <span>—</span>
+                {% else %}
+                  <span dir="ltr" class="badge bg-red-lt text-red fs-5">{{ r['payments_remainding'] | money.comma }}$</span>
+                {% endif %}
+              {% else %}
+              <span class="text-secondary"></span>
+              {% endif %}
+            </td>
+
 
             <td>
               {% if sold %}
@@ -238,7 +263,7 @@
           </div>
           <div class="col-md-4">
             <label class="form-label">تاريخ الشراء</label>
-            <input type="date" name="buy_date" id="f_buy_date" class="form-control">
+            <input type="date" name="buy_date" id="f_buy_date" class="form-control" required>
           </div>
           <div class="col-md-4">
             <label class="form-label required">اسم البائع</label>

@@ -230,8 +230,7 @@ def edit_property_improvements(property_improvements):
       )
     )
   
-def add_property_sell_payments(property_sell_payments):
-  current_property_payments = 0
+def add_property_sell_payments(property_sell_payments):  
   with get_conn() as conn:
     cur = conn.cursor()
     cur.execute('''
@@ -250,6 +249,30 @@ def add_property_sell_payments(property_sell_payments):
       )
     )
 
+def edit_property_sell_payments(property_sell_payments):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      UPDATE property_sell_payments SET
+        payment = ?,
+        payment_date = ?,
+        notes = ?
+      WHERE id = ?
+      ''',
+      (
+        money_to_db(property_sell_payments.get("payment", None)) if property_sell_payments.get("payment", None) else property_sell_payments.get("payment", None),
+        property_sell_payments.get("payment_date", None),
+        property_sell_payments.get("notes", None),
+        property_sell_payments.get("id", None),
+      )
+    )
+
+def delete_property_sell_payments(id):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('DELETE FROM property_sell_payments WHERE id = ?', (id,))
+
+# Customer
 def add_customer(customer):
   with get_conn() as conn:
     cur = conn.cursor()
@@ -342,3 +365,184 @@ def delete_customer_records(customer_id):
   with get_conn() as conn:
     cur = conn.cursor()
     cur.execute('DELETE FROM customer_record WHERE customer_id=?', (customer_id,))
+
+# Crop
+def add_crop(crop):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      INSERT INTO crop (
+        name
+      ) VALUES (?)
+      ''',
+      (
+        crop.get("name", None),
+      )
+    )
+    
+def edit_crop(customer):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      UPDATE crop  SET
+        name = ?,
+        WHERE id = ?
+      ''',
+      (
+        customer.get("name", None),
+        customer["id"]
+      )
+    )
+  
+def add_crop_lot_record(record):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      INSERT INTO crop_lot (
+        crop_id,
+        storage_location_address,
+        weight_kg,
+        price_per_kg,
+        buy_date,
+        notes
+      ) VALUES (?,?,?,?,?,?)
+      ''',
+      (
+        record.get("crop_id", None),
+        record.get("storage_location_address", None),
+        record.get("weight_kg", None),
+        money_to_db(record.get("price_per_kg", None)) if record.get("price_per_kg", None) else record.get("price_per_kg", None),
+        record.get("buy_date", None),
+        record.get("notes", None)
+      )
+    )
+  
+def edit_crop_lot_customer_record(record):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      UPDATE crop_lot  SET
+        crop_id = ?,
+        storage_location_address = ?,
+        weight_kg = ?,
+        price_per_kg = ?,
+        buy_date = ?,
+        notes = ?,
+        WHERE id = ?
+      ''',
+      (
+        record["crop_id"],
+        record["storage_location_address"],
+        record["weight_kg"],
+        money_to_db(record.get("price_per_kg", None)) if record.get("price_per_kg", None) else record.get("price_per_kg", None),
+        record["buy_date"],
+        record["notes"],
+        record["id"]
+      )
+    )
+  
+def delete_crop_lot_record(record_id):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('DELETE FROM crop_lot WHERE id=?', (record_id,))
+  
+def add_crop_lot_costs_record(record):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      INSERT INTO crop_lot_costs (
+        lot_id,
+        description,
+        cost_date,
+        cost,
+        notes,
+      ) VALUES (?,?,?,?,?)
+      ''',
+      (
+        record.get("lot_id", None),
+        record.get("description", None),
+        record.get("cost_date", None),
+        money_to_db(record.get("cost", None)) if record.get("cost", None) else record.get("cost", None),
+        record.get("notes", None),
+      )
+    )
+  
+def edit_crop_lot_costs_record(record):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      UPDATE crop_lot_costs  SET
+        lot_id = ?,
+        description = ?,
+        cost_date = ?,
+        cost = ?,
+        notes = ?,
+        WHERE id = ?
+      ''',
+      (
+        record["lot_id"],
+        record["description"],
+        record["cost_date"],
+        money_to_db(record.get("cost", None)) if record.get("cost", None) else record.get("cost", None),
+        record["notes"],
+        record["id"]
+      )
+    )
+  
+def delete_crop_lot_costs_record(record_id):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('DELETE FROM crop_lot_costs WHERE id=?', (record_id,))
+  
+def add_crop_lot_sell_record(record):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      INSERT INTO crop_lot_sell (
+        lot_id,
+        weight_kg,
+        price_per_kg,
+        buyer_name,
+        sell_date,
+        notes
+      ) VALUES (?,?,?,?,?,?)
+      ''',
+      (
+        record.get("lot_id", None),
+        record.get("weight_kg", None),
+        money_to_db(record.get("price_per_kg", None)) if record.get("price_per_kg", None) else record.get("price_per_kg", None),
+        record.get("buyer_name", None),
+        record.get("sell_date", None),
+        record.get("notes", None)
+      )
+    )
+  
+def edit_crop_lot_sell_record(record):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('''
+      UPDATE crop_lot_sell  SET
+        lot_id = ?,
+        weight_kg = ?,
+        price_per_kg = ?,
+        buyer_name = ?,
+        sell_date = ?,
+        notes = ?,
+        WHERE id = ?
+      ''',
+      (
+        record["lot_id"],
+        record["weight_kg"],
+        money_to_db(record.get("price_per_kg", None)) if record.get("price_per_kg", None) else record.get("price_per_kg", None),
+        record["buyer_name"],
+        record["sell_date"],
+        record["notes"],
+        record["id"]
+      )
+    )
+  
+def delete_crop_lot_sell_record(record_id):
+  with get_conn() as conn:
+    cur = conn.cursor()
+    cur.execute('DELETE FROM crop_lot_sell WHERE id=?', (record_id,))
+  
