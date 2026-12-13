@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS project (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- النجار
 CREATE TABLE IF NOT EXISTS carpenter_record (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id     INTEGER NOT NULL REFERENCES project(id),
@@ -173,6 +174,7 @@ CREATE TABLE IF NOT EXISTS carpenter_record (
     created_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- البحص
 CREATE TABLE IF NOT EXISTS gravel_record (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id    INTEGER NOT NULL REFERENCES project(id),
@@ -184,6 +186,7 @@ CREATE TABLE IF NOT EXISTS gravel_record (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- جمنتو
 CREATE TABLE IF NOT EXISTS cement_record (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id     INTEGER NOT NULL REFERENCES project(id),
@@ -195,6 +198,7 @@ CREATE TABLE IF NOT EXISTS cement_record (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- حديد
 CREATE TABLE IF NOT EXISTS steel_record (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id      INTEGER NOT NULL REFERENCES project(id),
@@ -207,6 +211,7 @@ CREATE TABLE IF NOT EXISTS steel_record (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- بلوك
 CREATE TABLE IF NOT EXISTS block_record (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id       INTEGER NOT NULL REFERENCES project(id),
@@ -218,7 +223,7 @@ CREATE TABLE IF NOT EXISTS block_record (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-
+-- الرافعة
 CREATE TABLE IF NOT EXISTS crane_record (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id   INTEGER NOT NULL REFERENCES project(id),
@@ -229,6 +234,7 @@ CREATE TABLE IF NOT EXISTS crane_record (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- مصروفات عامة
 CREATE TABLE IF NOT EXISTS general_expense (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id   INTEGER NOT NULL REFERENCES project(id),
@@ -239,6 +245,7 @@ CREATE TABLE IF NOT EXISTS general_expense (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- نتيجة المشروع
 CREATE TABLE IF NOT EXISTS project_result (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id   INTEGER NOT NULL REFERENCES project(id),
@@ -250,6 +257,7 @@ CREATE TABLE IF NOT EXISTS project_result (
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 ); 
 
+-- دفعات شراء نتائج المشروع
 CREATE TABLE IF NOT EXISTS project_result_payments (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     project_result_id   INTEGER NOT NULL REFERENCES project_result(id),
