@@ -227,7 +227,7 @@ CREATE TABLE IF NOT EXISTS block_record (
 CREATE TABLE IF NOT EXISTS crane_record (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id   INTEGER NOT NULL REFERENCES project(id),
-    roof_level   INTEGER NOT NULL CHECK (roof_level BETWEEN 1 AND 4),
+    roof_level   INTEGER UNIQUE NOT NULL CHECK (roof_level BETWEEN 1 AND 4),
     cost         INTEGER NOT NULL CHECK (cost > 0), -- FLOATING NUMBER
     record_date  TEXT NOT NULL CHECK (date(record_date) IS record_date),
     notes        TEXT,
