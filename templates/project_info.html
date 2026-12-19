@@ -1,0 +1,486 @@
+{% extends "layout.html" %}
+{% block trade %}
+
+{# ---------- one field of an add-record form ---------- #}
+{% macro render_fields(fields, prefix) %}
+  {% for field in fields %}
+  {% set is_money = field.get('type') == 'number' and field.get('step') == '0.01' %}
+  <div class="{{ 'col-12' if field['name'] == 'notes' else 'col-md-6' }}">
+    <label class="form-label {{ 'required' if field.get('required') else '' }}">{{ field['label'] }}</label>
+    {% if field['name'] == 'notes' %}
+    <textarea name="notes" rows="2" class="form-control"></textarea>
+    {% else %}
+    {% if is_money %}<div class="input-group">{% endif %}
+    <input
+      type="{{ field.get('type', 'text') }}"
+      name="{{ field['name'] }}"
+      class="form-control"
+      {% if field.get('type') == 'number' %}dir="ltr" inputmode="decimal"{% endif %}
+      {% if field.get('step') %}step="{{ field['step'] }}"{% endif %}
+      {% if field.get('min') is not none %}min="{{ field['min'] }}"{% endif %}
+      {% if field.get('max') is not none %}max="{{ field['max'] }}"{% endif %}
+      {% if field.get('required') %}required{% endif %}>
+    {% if is_money %}<span class="input-group-text">$</span></div>{% endif %}
+    {% endif %}
+  </div>
+  {% endfor %}
+{% endmacro %}
+
+{# icon for every kind of cost section #}
+{% set kind_icons = {
+  'carpenter': 'ti-hammer', 'gravel': 'ti-mountain', 'cement': 'ti-bucket',
+  'steel': 'ti-barbell', 'block': 'ti-barrier-block', 'crane': 'ti-crane',
+  'general_expense': 'ti-receipt'
+} %}
+{% set profit_positive = project['profit'] >= 0 %}
+
+<!-- Page title -->
+<div class="row align-items-center g-3 mb-4">
+  <div class="col">
+    <div class="d-flex align-items-center gap-3">
+      <span class="avatar avatar-lg bg-primary-lt"><i class="ti ti-building-community fs-1"></i></span>
+      <div>
+        <h2 class="mb-0">{{ project['name'] }}</h2>
+        <div class="text-secondary">مشروع رقم {{ project['id'] }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-auto d-flex flex-wrap gap-2">
+    <a href="/projects" class="btn btn-outline-secondary"><i class="ti ti-arrow-right me-1"></i>رجوع</a>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#projectEditModal">
+      <i class="ti ti-pencil me-1"></i>تعديل
+    </button>
+    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#projectDeleteModal">
+      <i class="ti ti-trash me-1"></i>حذف
+    </button>
+  </div>
+</div>
+
+<!-- Summary -->
+<div class="row row-cards mb-4">
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-tools fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">إجمالي التكاليف</div>
+        <div class="h3 mb-0"><span dir="ltr">{{ project['total_costs'] | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-package fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">قيمة النتائج المباعة</div>
+        <div class="h3 mb-0"><span dir="ltr">{{ project['contract_total'] | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-cyan-lt"><i class="ti ti-cash fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">الدفعات المقبوضة</div>
+        <div class="h3 mb-0"><span dir="ltr">{{ project['total_received'] | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-yellow-lt"><i class="ti ti-hourglass fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">المتبقي للتحصيل</div>
+        <div class="h3 mb-0 text-orange"><span dir="ltr">{{ project['payments_remaining'] | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-purple-lt"><i class="ti ti-wallet fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">رأس المال غير المسترد</div>
+        <div class="h3 mb-0"><span dir="ltr">{{ project['frozen_money'] | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto">
+        <span class="avatar {{ 'bg-green-lt' if profit_positive else 'bg-red-lt' }}">
+          <i class="ti {{ 'ti-trending-up' if profit_positive else 'ti-trending-down' }} fs-2"></i>
+        </span>
+      </div>
+      <div class="col">
+        <div class="text-secondary">الربح المحقق</div>
+        <div class="h3 mb-0 {{ 'text-green' if profit_positive else 'text-red' }}">
+          <span dir="ltr">{{ project['profit'] | money.comma }}</span>$
+        </div>
+      </div>
+    </div></div></div>
+  </div>
+</div>
+
+{% if project['notes'] %}
+<div class="card mb-4">
+  <div class="card-header"><h3 class="card-title"><i class="ti ti-notes me-1"></i>ملاحظات</h3></div>
+  <div class="card-body">{{ project['notes'] }}</div>
+</div>
+{% endif %}
+
+<!-- Cost sections -->
+<div class="mb-3">
+  <h2 class="mb-0">تكاليف المشروع</h2>
+  <div class="text-secondary">كل سجل يضيف إلى إجمالي تكلفة المشروع</div>
+</div>
+
+<div class="card mb-5">
+  <div class="card-header">
+    <ul class="nav nav-tabs card-header-tabs flex-nowrap overflow-auto" id="sectionTabs" role="tablist">
+      {% for section in project['cost_sections'] %}
+      <li class="nav-item" role="presentation">
+        <a href="#pane-{{ section['kind'] }}" class="nav-link text-nowrap {{ 'active' if loop.first else '' }}"
+          data-bs-toggle="tab" role="tab" data-kind="{{ section['kind'] }}">
+          <i class="ti {{ kind_icons.get(section['kind'], 'ti-category') }} me-1"></i>{{ section['title'] }}
+          <span class="badge bg-secondary-lt ms-1">{{ section['records'] | length }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="tab-content">
+    {% for section in project['cost_sections'] %}
+    <div class="tab-pane {{ 'active show' if loop.first else '' }}" id="pane-{{ section['kind'] }}" role="tabpanel">
+      <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom">
+        <div>
+          <span class="text-secondary">إجمالي {{ section['title'] }}:</span>
+          <span class="badge bg-orange-lt text-orange fs-4 ms-1"><span dir="ltr">{{ section['total'] | money.comma }}$</span></span>
+        </div>
+        <button class="btn btn-primary" data-bs-toggle="modal"
+          data-bs-target="#addModal-{{ section['kind'] }}" onclick="openAdd('{{ section['kind'] }}')">
+          <i class="ti ti-plus me-1"></i>إضافة
+        </button>
+      </div>
+      {% if section['records'] %}
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table table-hover">
+          <thead>
+            <tr>
+              <th class="w-1">#</th>
+              <th>التاريخ</th>
+              <th>التفاصيل</th>
+              <th>ملاحظات</th>
+              <th>التكلفة</th>
+              <th class="w-1"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for record in section['records'] %}
+            <tr>
+              <td><span class="badge bg-secondary-lt">{{ record['id'] }}</span></td>
+              <td class="text-nowrap">
+                <div class="text-secondary small"><i class="ti ti-calendar me-1"></i>{{ record['record_date'] }}</div>
+              </td>
+              <td>
+                <div>{{ record['details'] or '—' }}</div>
+                {% if section['kind'] == 'block' and record['quantity_pieces'] is not none %}
+                <div class="text-secondary small">
+                  <span dir="ltr">{{ '{:,}'.format(record['quantity_pieces']) }} × {{ record['price_per_piece'] | money.comma }}$</span>
+                </div>
+                {% endif %}
+                {% if record.get('invoice_number') %}
+                <div class="text-secondary small"><i class="ti ti-file-invoice me-1"></i>فاتورة: {{ record['invoice_number'] }}</div>
+                {% endif %}
+              </td>
+              <td class="text-secondary text-truncate" style="max-width: 180px;" title="{{ record['notes'] or '' }}">
+                {{ record['notes'] or '—' }}
+              </td>
+              <td class="text-nowrap fw-semibold"><span dir="ltr">{{ record['total_cost'] | money.comma }}$</span></td>
+              <td class="text-nowrap">
+                <a href="/projects/{{ project['id'] }}/records/{{ section['kind'] }}/{{ record['id'] }}/info"
+                  class="btn btn-icon btn-ghost-secondary fs-2" title="تفاصيل">
+                  <i class="ti ti-chevron-left"></i>
+                </a>
+                <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
+                  data-bs-target="#deleteRecordModal"
+                  data-action="/projects/{{ project['id'] }}/records/{{ section['kind'] }}/{{ record['id'] }}/delete"
+                  data-title="حذف السجل"
+                  data-label="{{ section['title'] }} — {{ record['total_cost'] | money.comma }}$"
+                  onclick="openDelete(this)">
+                  <i class="ti ti-trash"></i>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty py-4">
+        <p class="empty-title">لا توجد سجلات في هذا القسم</p>
+        <p class="empty-subtitle text-secondary">اضغط "إضافة" لتسجيل أول سجل.</p>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Results -->
+<div class="mb-3">
+  <h2 class="mb-0">المنتجات والنتائج المتاحة للبيع</h2>
+  <div class="text-secondary">سجّل ما يمكن بيعه من المشروع، ثم افتح سجله لتسجيل البيع والدفعات</div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">
+      <i class="ti ti-package me-1"></i>النتائج
+      <span class="badge bg-secondary-lt ms-2">{{ project['results'] | length }}</span>
+    </h3>
+    <div class="card-actions">
+      <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#resultModal" onclick="openResultAdd()">
+        <i class="ti ti-plus me-1"></i>إضافة نتيجة
+      </button>
+    </div>
+  </div>
+  {% if project['results'] %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover">
+      <thead>
+        <tr>
+          <th class="w-1">#</th>
+          <th>الوصف</th>
+          <th>الحالة</th>
+          <th>قيمة البيع</th>
+          <th>المقبوض</th>
+          <th>المتبقي</th>
+          <th>ملاحظات</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for result in project['results'] %}
+        <tr>
+          <td><span class="badge bg-secondary-lt">{{ result['id'] }}</span></td>
+          <td class="fw-semibold">{{ result['description'] }}</td>
+          <td>
+            {% if result['sold'] %}
+            <span class="badge bg-green-lt text-green">تم البيع</span>
+            {% else %}
+            <span class="badge bg-yellow-lt text-yellow">متاح للبيع</span>
+            {% endif %}
+          </td>
+          {% if result['sold'] %}
+          <td class="text-nowrap"><span dir="ltr">{{ result['sell_price'] | money.comma }}$</span></td>
+          <td class="text-nowrap text-green"><span dir="ltr">{{ result['total_paid'] | money.comma }}$</span></td>
+          <td class="text-nowrap text-orange"><span dir="ltr">{{ result['payment_remaining'] | money.comma }}$</span></td>
+          {% else %}
+          <td class="text-secondary">—</td>
+          <td class="text-secondary">—</td>
+          <td class="text-secondary">—</td>
+          {% endif %}
+          <td class="text-secondary text-truncate" style="max-width: 180px;" title="{{ result['notes'] or '' }}">
+            {{ result['notes'] or '—' }}
+          </td>
+          <td class="text-nowrap">
+            <a href="/projects/{{ project['id'] }}/records/result/{{ result['id'] }}/info"
+              class="btn btn-icon btn-ghost-secondary fs-2"
+              title="{{ 'التفاصيل والدفعات' if result['sold'] else 'التفاصيل وتسجيل البيع' }}">
+              <i class="ti ti-chevron-left"></i>
+            </a>
+            <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
+              data-bs-target="#deleteRecordModal"
+              data-action="/projects/{{ project['id'] }}/records/result/{{ result['id'] }}/delete"
+              data-title="حذف النتيجة"
+              data-label="{{ result['description'] }}"
+              data-extra=" وجميع دفعاتها"
+              onclick="openDelete(this)">
+              <i class="ti ti-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty py-4">
+    <p class="empty-title">لا توجد نتائج مسجلة لهذا المشروع بعد</p>
+    <p class="empty-subtitle text-secondary">اضغط "إضافة نتيجة" لتسجيل منتج متاح للبيع.</p>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- ===== Add-record modal: one per cost section ===== -->
+{% for section in project['cost_sections'] %}
+<div class="modal modal-blur fade" id="addModal-{{ section['kind'] }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" id="addForm-{{ section['kind'] }}"
+      action="/projects/{{ project['id'] }}/records/{{ section['kind'] }}/add" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="ti {{ kind_icons.get(section['kind'], 'ti-category') }} me-1"></i>إضافة سجل — {{ section['title'] }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          {{ render_fields(section['fields']) }}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<!-- ===== Add-result modal ===== -->
+<div class="modal modal-blur fade" id="resultModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" id="resultForm" action="/projects/{{ project['id'] }}/records/result/add" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-package me-1"></i>إضافة نتيجة متاحة للبيع</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label required">وصف المنتج أو النتيجة</label>
+            <input type="text" name="description" class="form-control" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="2" class="form-control"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-success"><i class="ti ti-plus me-1"></i>إضافة</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Edit project modal ===== -->
+<div class="modal modal-blur fade" id="projectEditModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="/projects/{{ project['id'] }}/edit" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-pencil me-1"></i>تعديل المشروع</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label required">اسم المشروع</label>
+            <input type="text" name="name" class="form-control" value="{{ project['name'] }}" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="3" class="form-control">{{ project['notes'] or '' }}</textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Delete project modal ===== -->
+<div class="modal modal-blur fade" id="projectDeleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <form method="post" action="/projects/{{ project['id'] }}/delete" class="modal-content">
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+      <div class="modal-status bg-danger"></div>
+      <div class="modal-body text-center py-4">
+        <i class="ti ti-alert-triangle text-danger mb-2" style="font-size: 3rem;"></i>
+        <h3>حذف المشروع</h3>
+        <div class="text-secondary">
+          سيتم حذف المشروع "{{ project['name'] }}" وجميع سجلاته ونتائجه ودفعاتها نهائياً، ولا يمكن التراجع عن ذلك.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div class="w-100">
+          <div class="row">
+            <div class="col"><button type="button" class="btn w-100" data-bs-dismiss="modal">إلغاء</button></div>
+            <div class="col"><button type="submit" class="btn btn-danger w-100"><i class="ti ti-trash me-1"></i>حذف</button></div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Delete modal (one record or one result) ===== -->
+<div class="modal modal-blur fade" id="deleteRecordModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <form method="post" action="" id="deleteForm" class="modal-content">
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+      <div class="modal-status bg-danger"></div>
+      <div class="modal-body text-center py-4">
+        <i class="ti ti-alert-triangle text-danger mb-2" style="font-size: 3rem;"></i>
+        <h3 id="deleteTitle"></h3>
+        <div class="text-secondary" id="deleteMessage"></div>
+      </div>
+      <div class="modal-footer">
+        <div class="w-100">
+          <div class="row">
+            <div class="col"><button type="button" class="btn w-100" data-bs-dismiss="modal">إلغاء</button></div>
+            <div class="col"><button type="submit" class="btn btn-danger w-100"><i class="ti ti-trash me-1"></i>حذف</button></div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const deleteForm = document.getElementById('deleteForm');
+
+  // today as YYYY-MM-DD in the local time zone
+  function today() {
+    return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
+  // open an add-record dialog: clean form + today's date
+  function openAdd(kind) {
+    const f = document.getElementById('addForm-' + kind);
+    f.reset();
+    f.querySelectorAll('input[type=date]').forEach(i => i.value = today());
+  }
+
+  // remember the open tab (survives the redirect after add / delete)
+  (function () {
+    const tabs = document.querySelectorAll('#sectionTabs [data-bs-toggle="tab"]');
+    let saved = null;
+    try { saved = sessionStorage.getItem('projectTab-{{ project['id'] }}'); } catch (e) {}
+    tabs.forEach(t => {
+      if (t.dataset.kind === saved) bootstrap.Tab.getOrCreateInstance(t).show();
+      t.addEventListener('shown.bs.tab', () => {
+        try { sessionStorage.setItem('projectTab-{{ project['id'] }}', t.dataset.kind); } catch (e) {}
+      });
+    });
+  })();
+
+  function openResultAdd() {
+    document.getElementById('resultForm').reset();
+  }
+
+  // one delete dialog for records and results
+  function openDelete(btn) {
+    deleteForm.action = btn.dataset.action;
+    document.getElementById('deleteTitle').textContent = btn.dataset.title;
+    document.getElementById('deleteMessage').textContent =
+      'سيتم حذف "' + btn.dataset.label + '"' + (btn.dataset.extra || '') + ' نهائياً، ولا يمكن التراجع عن ذلك.';
+  }
+</script>
+
+{% endblock %}

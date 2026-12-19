@@ -1,0 +1,23 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}إيصال{% endblock %}</title>
+  <link rel="stylesheet" href="/static/tabler.rtl.min.css">
+  <style>
+    @page { size: A4; margin: 15mm; }
+    body { background: #fff; color: #000; }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="no-print p-3">
+    <button class="btn btn-primary" onclick="window.print()">طباعة / حفظ PDF</button>
+  </div>
+
+  <div class="container">
+    <!-- shop header: name, phone, address -->
+    {% block body %}{% endblock %}
+  </div>
+</body>
+</html>

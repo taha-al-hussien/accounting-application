@@ -97,7 +97,6 @@
     </div>
   </div>
 
-  {% if sold %}
 
   <!-- سعر البيع -->
   <div class="col-md-3">
@@ -141,8 +140,6 @@
       </div>
     </div>
   </div>
-
-  <!-- مقبوص -->
   <div class="col-md-3">
     <div class="card card-sm">
       <div class="card-body">
@@ -150,16 +147,14 @@
           <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-coin fs-2"></i></span></div>
           <div class="col">
             <div class="text-secondary">مقبوض</div>
-            <span dir="ltr"
-              class="badge {{ 'bg-green-lt text-green' if property['payments'] >= property['buy_price'] + property['costs'] else 'bg-red-lt text-red' }} fs-5">{{
-              property['payments'] | money.comma }}$</span>
+            <div class="h3 mb-0"><span dir="ltr">{{ property['payments'] | money.comma }}</span>$</div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- متبقي -->
+
   <div class="col-md-3">
     <div class="card card-sm">
       <div class="card-body">
@@ -168,20 +163,13 @@
           <div class="col">
             <div class="text-secondary">متبقي</div>
             <div class="h3 mb-0">
-              {% if property['payments'] >= property['sell_price'] %}
-              <span>—</span>
-              {% else %}
-              <span dir="ltr" class="badge bg-red-lt text-red">{{ property['payments_remainding'] | money.comma
-                }}$</span>
-              {% endif %}
-
+              <span dir="ltr">{{ property['payments_remainding'] | money.comma }}</span>$
             </div>
           </div>
         </div>
       </div>
     </div>
   </div>
-  {% endif %}
 
 
 </div>
@@ -258,8 +246,6 @@
             }})</h3>
 
         </div>
-        {% if property['payments_remainding'] > 0 %}
-
         <div class="col-lg-10" dir="ltr">
           <button dir="rtl" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal"
             onclick="openPaymentAdd()">
@@ -268,7 +254,6 @@
 
         </div>
 
-        {% endif %}
       </div>
       {% if property_sell_payments %}
       <div class="table-responsive">
@@ -300,6 +285,11 @@
 
               <td class="text-nowrap">
                 {# print button: add it back once the receipt route exists #}
+                <a href="/receipt/property_payment/{{ r['id'] }}" target="_blank"
+                  class="btn btn-icon btn-ghost-secondary fs-2" title="إيصال">
+                  <i class="ti ti-printer"></i>
+                </a>
+
                 <button class="btn btn-icon btn-ghost-secondary fs-2" title="تعديل" data-bs-toggle="modal"
                   data-bs-target="#paymentModal" data-id="{{ r['id'] }}" data-payment="{{ r['payment'] | money }}"
                   data-date="{{ r['payment_date'] or '' }}" data-notes="{{ r['notes'] or '' }}"
@@ -431,8 +421,8 @@
           <div class="col-md-6">
             <label class="form-label required">سعر البيع</label>
             <div class="input-group">
-              <input type="number" step="0.01" min="0.01" name="sell_price" id="sellPrice" data-buy="{{ total_cost }}"
-                class="form-control" dir="ltr" required>
+              <input type="number" step="0.01" min="{{ total_cost | money }}" name="sell_price" id="sellPrice"
+                data-buy="{{ total_cost }}" class="form-control" dir="ltr" required>
               <input type="hidden" name="buy_price" value="{{ property['buy_price'] }}">
               <span class="input-group-text">$</span>
             </div>
@@ -451,7 +441,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
-        <button class="btn btn-success"><i class="ti ti-check me-1"></i>تأكيد البيع</button>
+        <button class="btn btn-success" id="sellConfirm"><i class="ti ti-check me-1"></i>تأكيد البيع</button>
       </div>
     </form>
   </div>
@@ -510,8 +500,8 @@
           <div class="col-md-4">
             <label class="form-label required">سعر البيع</label>
             <div class="input-group">
-              <input type="number" step="0.01" min="0.01" name="sell_price" class="form-control" dir="ltr"
-                value="{{ property['sell_price'] | money }}" required>
+              <input type="number" step="0.01" min="{{ total_cost | money }}" name="sell_price" class="form-control"
+                dir="ltr" value="{{ property['sell_price'] | money }}" required>
               <span class="input-group-text">$</span>
             </div>
           </div>
@@ -734,14 +724,24 @@
     const dateEl = document.getElementById('sellDate');
     dateEl.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const box = document.getElementById('profitPreview');
+    const confirmBtn = document.getElementById('sellConfirm');
+    const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     price.addEventListener('input', function () {
       const buy = parseFloat(price.dataset.buy) / 100, sell = parseFloat(price.value);
-      if (isNaN(sell)) return;
+      if (isNaN(sell)) { price.setCustomValidity(''); confirmBtn.disabled = false; return; }
       const diff = sell - buy;
-      box.className = 'alert mb-0 py-2 ' + (diff >= 0 ? 'alert-success' : 'alert-danger');
-      box.innerHTML = (diff >= 0 ? 'ربح متوقع: ' : 'خسارة متوقعة: ') +
-        '<strong dir="ltr" style="unicode-bidi:isolate">' +
-        diff.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '$</strong>';
+      if (diff < 0) {
+        price.setCustomValidity('سعر البيع أقل من رأس المال');
+        confirmBtn.disabled = true;
+        box.className = 'alert alert-danger mb-0 py-2';
+        box.innerHTML = 'سعر البيع أقل من رأس المال بمقدار <strong dir="ltr" style="unicode-bidi:isolate">' +
+          fmt(-diff) + '$</strong> — لا يمكن البيع بأقل من (الشراء + التحسينات).';
+        return;
+      }
+      price.setCustomValidity('');
+      confirmBtn.disabled = false;
+      box.className = 'alert alert-success mb-0 py-2';
+      box.innerHTML = 'ربح متوقع: <strong dir="ltr" style="unicode-bidi:isolate">' + fmt(diff) + '$</strong>';
     });
   })();
 </script>

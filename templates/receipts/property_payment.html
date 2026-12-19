@@ -1,0 +1,36 @@
+{% extends "receipts/base_receipt.html" %}
+{% set pay = r['payment'] %}
+{% set prop = r['property'] %}
+
+{% block title %}إيصال دفعة رقم {{ pay['id'] }}{% endblock %}
+{% block doc_no %}رقم الإيصال: <strong class="num">{{ pay['id'] }}</strong>{% endblock %}
+
+{% block body %}
+<div class="title"><h2>إيصال استلام دفعة</h2></div>
+
+<div class="meta">
+  <div>التاريخ: <strong class="num">{{ pay['payment_date'] }}</strong></div>
+  <div>عقار رقم: <strong class="num">{{ prop['id'] }}</strong></div>
+</div>
+
+<table class="rows">
+  <tr><th>العقار</th><td>{{ prop['description'] or '—' }}</td></tr>
+  {% if prop['buyer_name'] is defined and prop['buyer_name'] %}
+  <tr><th>المشتري</th><td>{{ prop['buyer_name'] }}</td></tr>
+  {% endif %}
+  {% if prop['sell_price'] is not none %}
+  <tr><th>قيمة البيع</th><td><span class="num">{{ prop['sell_price'] | money.comma }}$</span></td></tr>
+  {% endif %}
+  {% if r['remaining'] is defined and r['remaining'] is not none %}
+  <tr><th>المتبقي بعد هذه الدفعة</th><td><span class="num">{{ r['remaining'] | money.comma }}$</span></td></tr>
+  {% endif %}
+  <tr><th>ملاحظات</th><td>{{ pay['notes'] or '—' }}</td></tr>
+</table>
+
+<div class="amount">المبلغ المستلم: <span class="num">{{ pay['payment'] | money.comma }}$</span></div>
+
+<div class="sign">
+  <div>توقيع المستلم</div>
+  <div>توقيع الدافع</div>
+</div>
+{% endblock %}

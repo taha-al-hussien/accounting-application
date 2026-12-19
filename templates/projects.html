@@ -1,0 +1,205 @@
+{% extends "layout.html" %}
+{% block trade %}
+
+{% set total_costs = projects | sum(attribute='total_costs') %}
+{% set total_received = projects | sum(attribute='total_received') %}
+{% set total_frozen = projects | sum(attribute='frozen_money') %}
+{% set total_profit = projects | sum(attribute='profit') %}
+
+<!-- Page title -->
+<div class="row align-items-center g-3 mb-4">
+  <div class="col">
+    <div class="d-flex align-items-center gap-3">
+      <span class="avatar avatar-lg bg-primary-lt"><i class="ti ti-briefcase fs-1"></i></span>
+      <div>
+        <h2 class="mb-0">المشاريع</h2>
+        <div class="text-secondary">إدارة تكاليف المشاريع والنتائج والدفعات ({{ projects | length }})</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-auto d-flex flex-wrap gap-2">
+    <a href="/" class="btn btn-outline-secondary"><i class="ti ti-arrow-right me-1"></i>رجوع</a>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#projectAddModal" onclick="openAdd()">
+      <i class="ti ti-plus me-1"></i>مشروع جديد
+    </button>
+  </div>
+</div>
+
+{% if projects %}
+<!-- Summary -->
+<div class="row row-cards mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-tools fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">إجمالي التكاليف</div>
+        <div class="h3 mb-0"><span dir="ltr">{{ total_costs | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-cyan-lt"><i class="ti ti-cash fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">الدفعات المقبوضة</div>
+        <div class="h3 mb-0"><span dir="ltr">{{ total_received | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto"><span class="avatar bg-purple-lt"><i class="ti ti-wallet fs-2"></i></span></div>
+      <div class="col">
+        <div class="text-secondary">رأس المال غير المسترد</div>
+        <div class="h3 mb-0"><span dir="ltr">{{ total_frozen | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    {% set pos = total_profit >= 0 %}
+    <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
+      <div class="col-auto">
+        <span class="avatar {{ 'bg-green-lt' if pos else 'bg-red-lt' }}">
+          <i class="ti {{ 'ti-trending-up' if pos else 'ti-trending-down' }} fs-2"></i>
+        </span>
+      </div>
+      <div class="col">
+        <div class="text-secondary">الربح</div>
+        <div class="h3 mb-0 {{ 'text-green' if pos else 'text-red' }}"><span dir="ltr">{{ total_profit | money.comma }}</span>$</div>
+      </div>
+    </div></div></div>
+  </div>
+</div>
+
+<!-- List -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-list-details me-1"></i>قائمة المشاريع</h3>
+    <div class="card-actions">
+      <div class="input-icon">
+        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+        <input type="search" id="projectSearch" class="form-control" placeholder="بحث باسم المشروع..." autocomplete="off">
+      </div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover" id="projectsTable">
+      <thead>
+        <tr>
+          <th class="w-1">#</th>
+          <th>المشروع</th>
+          <th>التكاليف</th>
+          <th>المقبوض</th>
+          <th>المتبقي للتحصيل</th>
+          <th>غير المسترد</th>
+          <th>الربح</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for project in projects | sort(attribute='id', reverse=True) %}
+        <tr data-name="{{ project['name'] | lower }}">
+          <td><span class="badge bg-secondary-lt">{{ project['id'] }}</span></td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm bg-primary-lt"><i class="ti ti-building-community"></i></span>
+              <div class="min-w-0">
+                <div class="fw-semibold">{{ project['name'] }}</div>
+                <div class="text-secondary small text-truncate" style="max-width: 240px;"
+                  title="{{ project['notes'] or '' }}">{{ project['notes'] or 'لا توجد ملاحظات' }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-nowrap"><span dir="ltr">{{ project['total_costs'] | money.comma }}$</span></td>
+          <td class="text-nowrap"><span dir="ltr">{{ project['total_received'] | money.comma }}$</span></td>
+          <td class="text-nowrap text-orange"><span dir="ltr">{{ project['payments_remaining'] | money.comma }}$</span></td>
+          <td class="text-nowrap"><span dir="ltr">{{ project['frozen_money'] | money.comma }}$</span></td>
+          <td class="text-nowrap">
+            {% if project['profit'] > 0 %}
+            <span class="badge bg-green-lt text-green"><span dir="ltr">{{ project['profit'] | money.comma }}$</span></span>
+            {% elif project['profit'] < 0 %}
+            <span class="badge bg-red-lt text-red"><span dir="ltr">{{ project['profit'] | money.comma }}$</span></span>
+            {% else %}
+            <span class="text-secondary">—</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="/projects/{{ project['id'] }}/info" class="btn btn-icon btn-ghost-secondary fs-2" title="التفاصيل">
+              <i class="ti ti-chevron-left"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr id="noMatch" style="display:none">
+          <td colspan="8" class="text-center text-secondary py-4">لا توجد مشاريع مطابقة للبحث</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="empty">
+    <div class="empty-icon"><i class="ti ti-mood-empty fs-1"></i></div>
+    <p class="empty-title">لا توجد مشاريع بعد</p>
+    <p class="empty-subtitle text-secondary">أضف مشروعاً للبدء بتسجيل التكاليف والنتائج والدفعات.</p>
+    <div class="empty-action">
+      <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#projectAddModal" onclick="openAdd()">
+        <i class="ti ti-plus me-1"></i>مشروع جديد
+      </button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ===== New project modal ===== -->
+<div class="modal modal-blur fade" id="projectAddModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" id="projectAddForm" action="/projects/add" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-briefcase me-1"></i>مشروع جديد</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label required">اسم المشروع</label>
+            <input type="text" name="name" class="form-control" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="3" class="form-control"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openAdd() { document.getElementById('projectAddForm').reset(); }
+
+  // live search by project name
+  (function () {
+    const box = document.getElementById('projectSearch');
+    if (!box) return;
+    const rows = document.querySelectorAll('#projectsTable tbody tr[data-name]');
+    const none = document.getElementById('noMatch');
+    box.addEventListener('input', function () {
+      const q = box.value.trim().toLowerCase();
+      let shown = 0;
+      rows.forEach(r => {
+        const ok = r.dataset.name.includes(q);
+        r.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+      none.style.display = shown ? 'none' : '';
+    });
+  })();
+</script>
+
+{% endblock %}

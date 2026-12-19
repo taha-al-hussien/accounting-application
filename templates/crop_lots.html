@@ -1,0 +1,268 @@
+{% extends "layout.html" %}
+{% block trade %}
+
+{#
+  Route: /crop/<int:id>/lots      (list of the lots of one crop, with a summary)
+  Context (money in cents, weights in kg):
+    current_crop : {id, name}
+    lots         : rows from get_crop_lots_with_all_data(crop_id)
+                   (purchase total plus costs, sales, profit after costs, and remaining inventory value)
+#}
+
+{% set base_url = '/crop/' ~ current_crop['id'] %}
+{% set count = lots | length %}
+{% set sum_frozen = lots | sum(attribute='lot_frozen_money') %}
+{% set sum_sells = lots | sum(attribute='total_lot_sells') %}
+{% set sum_profit = lots | sum(attribute='total_lot_profit') %}
+{% set sum_remaining = lots | sum(attribute='lot_remainding_kg') %}
+
+<!-- Page title -->
+<div class="row align-items-center g-3 mb-4">
+  <div class="col">
+    <div class="d-flex align-items-center gap-3">
+      <span class="avatar avatar-lg bg-primary-lt"><i class="ti ti-plant-2 fs-1"></i></span>
+      <div>
+        <h2 class="mb-0">{{ current_crop['name'] }}</h2>
+        <div class="text-secondary">دفعات الشراء · المتبقي في المخزن
+          <span dir="ltr">{{ '{:,}'.format(sum_remaining) }}</span> كغ</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-auto d-flex gap-2">
+    <a href="/crop" class="btn btn-outline-secondary">
+      <i class="ti ti-arrow-right me-1"></i>رجوع
+    </a>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#lotModal" onclick="openAdd()">
+      <i class="ti ti-plus me-1"></i>دفعة جديدة
+    </button>
+  </div>
+</div>
+
+<!-- Summary -->
+{% if lots %}
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body">
+      <div class="d-flex align-items-center gap-2">
+        <span class="avatar bg-purple-lt flex-shrink-0"><i class="ti ti-wallet fs-2"></i></span>
+        <div class="min-w-0">
+          <div class="text-secondary small text-truncate">رأس المال غير المسترد</div>
+          <div class="h3 mb-0 text-truncate"><span dir="ltr">{{ sum_frozen | money.comma }}$</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body">
+      <div class="d-flex align-items-center gap-2">
+        <span class="avatar bg-cyan-lt flex-shrink-0"><i class="ti ti-cash fs-2"></i></span>
+        <div class="min-w-0">
+          <div class="text-secondary small text-truncate">المبيعات</div>
+          <div class="h3 mb-0 text-truncate"><span dir="ltr">{{ sum_sells | money.comma }}$</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-sm"><div class="card-body">
+      <div class="d-flex align-items-center gap-2">
+        <span class="avatar {{ 'bg-green-lt' if sum_profit >= 0 else 'bg-red-lt' }} flex-shrink-0">
+          <i class="ti {{ 'ti-trending-up' if sum_profit >= 0 else 'ti-trending-down' }} fs-2"></i>
+        </span>
+        <div class="min-w-0">
+          <div class="text-secondary small text-truncate">الربح</div>
+          <div class="h3 mb-0 text-truncate {{ 'text-green' if sum_profit >= 0 else 'text-red' }}">
+            <span dir="ltr">{{ sum_profit | money.comma }}$</span>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Records -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-list-details me-1"></i>الدفعات ({{ count }})</h3>
+  </div>
+  {% if lots %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover">
+      <thead>
+        <tr>
+          <th class="w-1">#</th>
+          <th>الدفعة</th>
+          <th>الكمية</th>
+          <th>إجمالي التكلفة</th>
+          <th>المبيعات</th>
+          <th>الربح</th>
+          <th>ملاحظات</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in lots | sort(attribute='id', reverse=True) %}
+        {% set remaining = l['lot_remainding_kg'] %}
+        {% set sold_kg = l['weight_kg'] - remaining %}
+        {% set sold_pct = ((sold_kg / l['weight_kg'] * 100) | round(0) | int) if l['weight_kg'] else 0 %}
+        {% set done = remaining <= 0 %}
+        {% set started = sold_kg > 0 %}
+        {% set color = 'green' if done else ('yellow' if started else 'blue') %}
+        <tr>
+          <td><span class="badge bg-secondary-lt">{{ l['id'] }}</span></td>
+
+          <td>
+            <div class="fw-semibold"><i class="ti ti-calendar me-1"></i>{{ l['buy_date'] }}</div>
+            <div class="text-secondary small">
+              <span dir="ltr">{{ '{:,}'.format(l['weight_kg']) }}</span> كغ ×
+              <span dir="ltr">{{ l['price_per_kg'] | money.comma }}$</span>
+              {% if l['storage_location_address'] %}
+              · <i class="ti ti-map-pin me-1"></i>{{ l['storage_location_address'] }}
+              {% endif %}
+              {% if l['total_lot_costs'] %}
+              · <span>مصاريف: <span dir="ltr">{{ l['total_lot_costs'] | money.comma }}$</span></span>
+              {% endif %}
+            </div>
+          </td>
+
+          <td style="min-width: 150px;">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="badge bg-{{ color }}-lt text-{{ color }}">
+                {{ 'بِيعت كلها' if done else ('بِيع جزء منها' if started else 'في المخزن') }}
+              </span>
+              <span class="text-secondary"><span dir="ltr">{{ '{:,}'.format(remaining) }}</span> كغ</span>
+            </div>
+            <div class="progress progress-sm">
+              <div class="progress-bar bg-{{ color }}" style="width: {{ sold_pct }}%"></div>
+            </div>
+          </td>
+
+          <td class="text-nowrap"><span dir="ltr">{{ l['total_lot_base'] | money.comma }}$</span></td>
+
+          <td class="text-nowrap">
+            {% if started %}<span dir="ltr">{{ l['total_lot_sells'] | money.comma }}$</span>
+            {% else %}<span class="text-secondary">—</span>{% endif %}
+          </td>
+
+          <td>
+            {% if started %}
+            <span class="badge {{ 'bg-green-lt text-green' if l['total_lot_profit'] >= 0 else 'bg-red-lt text-red' }} fs-5">
+              <i class="ti {{ 'ti-arrow-up-right' if l['total_lot_profit'] >= 0 else 'ti-arrow-down-right' }} me-1"></i>
+              <span dir="ltr">{{ l['total_lot_profit'] | money.comma }}$</span>
+            </span>
+            {% else %}
+            <span class="badge bg-yellow-lt text-yellow">لم يُبَع منها بعد</span>
+            {% endif %}
+          </td>
+
+          <td class="text-secondary text-truncate" style="max-width: 180px;" title="{{ l['notes'] or '' }}">
+            {{ l['notes'] or '—' }}
+          </td>
+
+          <td>
+            <a href="{{ base_url }}/lots/{{ l['id'] }}/info" class="btn btn-icon btn-ghost-secondary" title="تفاصيل الدفعة">
+              <i class="ti ti-chevron-left"></i>
+            </a>
+            <form method="post" action="{{ base_url }}/lots/{{ l['id'] }}/delete" class="d-inline"
+              onsubmit="return confirm('حذف الدفعة؟ لا يمكن حذفها إذا كان لها مبيعات أو مصاريف.')">
+              <button class="btn btn-icon btn-ghost-danger" title="حذف الدفعة">
+                <i class="ti ti-trash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon"><i class="ti ti-mood-empty fs-1"></i></div>
+    <p class="empty-title">لا توجد دفعات بعد</p>
+    <p class="empty-subtitle text-secondary">ابدأ بإضافة أول دفعة شراء لهذا المحصول</p>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- ===== New lot modal ===== -->
+<div class="modal modal-blur fade" id="lotModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" id="lotForm" action="{{ base_url }}/lots/add" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-package me-1"></i>دفعة جديدة — {{ current_crop['name'] }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label required">الوزن (كغ)</label>
+            <input type="number" step="1" min="1" name="weight_kg" id="l_weight" class="form-control" dir="ltr"
+              inputmode="numeric" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label required">سعر الكيلو</label>
+            <div class="input-group">
+              <input type="number" step="0.01" min="0.01" name="price_per_kg" id="l_price" class="form-control"
+                dir="ltr" inputmode="decimal" required>
+              <span class="input-group-text">$</span>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label required">تاريخ الشراء</label>
+            <input type="date" name="buy_date" id="l_date" class="form-control" required>
+          </div>
+          <div class="col-12">
+            <div class="alert alert-secondary mb-0 py-2" id="lotPreview">أدخل الوزن والسعر لمعرفة قيمة الشراء.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">مكان التخزين</label>
+            <input type="text" name="storage_location_address" class="form-control" placeholder="المستودع، العنوان">
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="3" class="form-control"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+  .min-w-0 { min-width: 0; }
+</style>
+
+<script>
+  const lotForm = document.getElementById('lotForm');
+  const wEl = document.getElementById('l_weight');
+  const pEl = document.getElementById('l_price');
+  const previewEl = document.getElementById('lotPreview');
+
+  function today() {
+    return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
+  // preview only (the server calculates the real value)
+  function updatePreview() {
+    const w = parseFloat(wEl.value), p = parseFloat(pEl.value);
+    previewEl.innerHTML = (isNaN(w) || isNaN(p)) ? 'أدخل الوزن والسعر لمعرفة قيمة الشراء.'
+      : 'قيمة الشراء: <strong dir="ltr" style="unicode-bidi:isolate">' +
+        (w * p).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '$</strong>';
+  }
+  wEl.addEventListener('input', updatePreview);
+  pEl.addEventListener('input', updatePreview);
+
+  function openAdd() {
+    lotForm.reset();
+    document.getElementById('l_date').value = today();
+    updatePreview();
+  }
+</script>
+
+{% endblock %}

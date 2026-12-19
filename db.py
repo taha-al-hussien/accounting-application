@@ -1,8 +1,16 @@
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("app.db")
-SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+import sys
+
+if getattr(sys, "frozen", False):          # running as the packaged program
+  APP_DIR = Path(sys.executable).parent    # next to the program: app.db lives here
+  BUNDLE_DIR = Path(sys._MEIPASS)          # bundled read-only files: schema.sql is here
+else:
+  APP_DIR = BUNDLE_DIR = Path(__file__).parent
+
+DB_PATH = APP_DIR / "app.db"
+SCHEMA_PATH = BUNDLE_DIR / "schema.sql"
 
 MONEY_COLUMNS = {
   'purchase_price', 'starting_base', 'amount',
@@ -513,6 +521,13 @@ def get_crane_record_by_id(id):
 
 def is_crane_record(id):
   return bool(get_crane_record_by_id(id))
+
+def is_crane_level_exsists(roof_level):
+  conn = get_conn()
+  cur = conn.cursor()
+  sts = bool(cur.execute('SELECT * FROM crane_record WHERE roof_level = ?', (roof_level, )).fetchone())
+  conn.close()
+  return sts
 
 # general_expense table
 def get_general_expense(project_id=None):

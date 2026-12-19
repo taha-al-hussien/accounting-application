@@ -1,0 +1,422 @@
+{% extends "layout.html" %}
+{% block trade %}
+
+{% set base_url = '/crop/' ~ current_crop['id'] ~ '/lots/' ~ lot['id'] %}
+{% set sold_kg = lot['weight_kg'] - lot['lot_remainding_kg'] %}
+{% set total_costs = lot['costs'] | sum(attribute='cost') %}
+
+<div class="row align-items-center g-3 mb-4">
+  <div class="col">
+    <div class="d-flex align-items-center gap-3">
+      <span class="avatar avatar-lg bg-primary-lt"><i class="ti ti-package fs-1"></i></span>
+      <div>
+        <h2 class="mb-0">دفعة {{ lot['id'] }} · {{ current_crop['name'] }}</h2>
+        <div class="text-secondary">تفاصيل المبيعات والمصاريف</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-auto">
+    <a href="/crop/{{ current_crop['id'] }}/lots" class="btn btn-outline-secondary">
+      <i class="ti ti-arrow-right me-1"></i>رجوع إلى الدفعات
+    </a>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body">
+      <div class="text-secondary">الكمية المشتراة</div>
+      <div class="h3 mb-0"><span dir="ltr">{{ '{:,}'.format(lot['weight_kg']) }}</span> كغ</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body">
+      <div class="text-secondary">المتبقي</div>
+      <div class="h3 mb-0"><span dir="ltr">{{ '{:,}'.format(lot['lot_remainding_kg']) }}</span> كغ</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body">
+      <div class="text-secondary">إجمالي المبيعات</div>
+      <div class="h3 mb-0"><span dir="ltr">{{ lot['total_lot_sells'] | money.comma }}$</span></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body">
+      <div class="text-secondary">إجمالي سعر الشراء</div>
+      <div class="h3 mb-0"><span dir="ltr">{{ lot['total_lot_purchase'] | money.comma }}$</span></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body">
+      <div class="text-secondary">إجمالي التكلفة</div>
+      <div class="h3 mb-0"><span dir="ltr">{{ lot['total_lot_base'] | money.comma }}$</span></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body">
+      <div class="text-secondary">إجمالي المصاريف</div>
+      <div class="h3 mb-0"><span dir="ltr">{{ total_costs | money.comma }}$</span></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-sm"><div class="card-body">
+      <div class="text-secondary">رأس المال غير المسترد</div>
+      <div class="h3 mb-0"><span dir="ltr">{{ lot['lot_frozen_money'] | money.comma }}$</span></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-info-circle me-1"></i>بيانات الشراء</h3>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-sm-6 col-lg-3">
+        <div class="text-secondary small">تاريخ الشراء</div>
+        <div class="fw-semibold">{{ lot['buy_date'] }}</div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="text-secondary small">سعر الكيلو</div>
+        <div class="fw-semibold"><span dir="ltr">{{ lot['price_per_kg'] | money.comma }}$</span></div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="text-secondary small">تكلفة الكيلو بعد المصاريف</div>
+        <div class="fw-semibold"><span dir="ltr">{{ lot['lot_base_per_kg'] | money.comma }}$</span></div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="text-secondary small">مكان التخزين</div>
+        <div class="fw-semibold">{{ lot['storage_location_address'] or '—' }}</div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="text-secondary small">ملاحظات</div>
+        <div class="fw-semibold">{{ lot['notes'] or '—' }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-cash me-1"></i>المبيعات ({{ lot['sells'] | length }})</h3>
+    {% if lot['lot_remainding_kg'] > 0 %}
+    <div class="card-actions">
+      <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#sellAddModal">
+        <i class="ti ti-plus me-1"></i>إضافة عملية بيع
+      </button>
+    </div>
+    {% endif %}
+  </div>
+  {% if lot['sells'] %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover">
+      <thead>
+        <tr>
+          <th class="w-1">#</th>
+          <th>المشتري</th>
+          <th>التاريخ</th>
+          <th>الكمية</th>
+          <th>سعر الكيلو</th>
+          <th>الإجمالي</th>
+          <th>ملاحظات</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sell in lot['sells'] | sort(attribute='id', reverse=True) %}
+        <tr>
+          <td><span class="badge bg-secondary-lt">{{ sell['id'] }}</span></td>
+          <td class="fw-semibold">{{ sell['buyer_name'] }}</td>
+          <td>{{ sell['sell_date'] }}</td>
+          <td class="text-nowrap"><span dir="ltr">{{ '{:,}'.format(sell['weight_kg']) }}</span> كغ</td>
+          <td class="text-nowrap"><span dir="ltr">{{ sell['price_per_kg'] | money.comma }}$</span></td>
+          <td class="text-nowrap"><span dir="ltr">{{ (sell['weight_kg'] * sell['price_per_kg']) | money.comma }}$</span></td>
+          <td class="text-secondary">{{ sell['notes'] or '—' }}</td>
+          <td class="text-nowrap">
+            <button class="btn btn-icon btn-ghost-secondary" title="تعديل" data-bs-toggle="modal"
+              data-bs-target="#sellEdit{{ sell['id'] }}"><i class="ti ti-pencil"></i></button>
+            <form method="post" action="{{ base_url }}/sells/{{ sell['id'] }}/delete" class="d-inline"
+              onsubmit="return confirm('حذف عملية البيع؟')">
+              <button class="btn btn-icon btn-ghost-danger" title="حذف"><i class="ti ti-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon"><i class="ti ti-mood-empty fs-1"></i></div>
+    <p class="empty-title">لا توجد مبيعات لهذه الدفعة</p>
+    <p class="empty-subtitle text-secondary">سجّل المبيعات عند بيع جزء من الكمية أو كلها.</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-receipt me-1"></i>المصاريف ({{ lot['costs'] | length }})</h3>
+    {% if not lot['sells'] %}
+    <div class="card-actions">
+      <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#costAddModal">
+        <i class="ti ti-plus me-1"></i>إضافة مصروف
+      </button>
+    </div>
+    {% endif %}
+  </div>
+  {% if lot['costs'] %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover">
+      <thead>
+        <tr>
+          <th class="w-1">#</th>
+          <th>الوصف</th>
+          <th>التاريخ</th>
+          <th>القيمة</th>
+          <th>ملاحظات</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cost in lot['costs'] | sort(attribute='id', reverse=True) %}
+        <tr>
+          <td><span class="badge bg-secondary-lt">{{ cost['id'] }}</span></td>
+          <td class="fw-semibold">{{ cost['description'] }}</td>
+          <td>{{ cost['cost_date'] }}</td>
+          <td class="text-nowrap"><span dir="ltr">{{ cost['cost'] | money.comma }}$</span></td>
+          <td class="text-secondary">{{ cost['notes'] or '—' }}</td>
+          <td class="text-nowrap">
+            <button class="btn btn-icon btn-ghost-secondary" title="تعديل" data-bs-toggle="modal"
+              data-bs-target="#costEdit{{ cost['id'] }}"><i class="ti ti-pencil"></i></button>
+            <form method="post" action="{{ base_url }}/costs/{{ cost['id'] }}/delete" class="d-inline"
+              onsubmit="return confirm('حذف المصروف؟')">
+              <button class="btn btn-icon btn-ghost-danger" title="حذف"><i class="ti ti-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon"><i class="ti ti-mood-empty fs-1"></i></div>
+    <p class="empty-title">لا توجد مصاريف لهذه الدفعة</p>
+    <p class="empty-subtitle text-secondary">أضف النقل أو التخزين أو أي مصروف آخر متعلق بهذه الدفعة.</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="modal modal-blur fade" id="sellAddModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" action="{{ base_url }}/sells/add" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-cash me-1"></i>إضافة عملية بيع</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label required">اسم المشتري</label>
+            <input type="text" name="buyer_name" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">تاريخ البيع</label>
+            <input type="date" name="sell_date" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">الكمية (كغ)</label>
+            <input type="number" name="weight_kg" id="sellQuantity" class="form-control" min="1"
+              max="{{ lot['lot_remainding_kg'] }}" step="1" required>
+            <div class="form-hint">المتاح: {{ '{:,}'.format(lot['lot_remainding_kg']) }} كغ</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">سعر الكيلو</label>
+            <div class="input-group">
+              <input type="number" name="price_per_kg" id="sellPrice" class="form-control" min="0.01" step="0.01"
+                data-base-per-kg="{{ lot['lot_base_per_kg'] / 100 }}" required>
+              <span class="input-group-text">$</span>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="alert alert-secondary mb-0 py-2" id="saleProfitPreview">
+              أدخل الكمية وسعر البيع لمعرفة الربح المتوقع من هذه المبيعة.
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="2" class="form-control"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ البيع</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if not lot['sells'] %}
+<div class="modal modal-blur fade" id="costAddModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" action="{{ base_url }}/costs/add" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-receipt me-1"></i>إضافة مصروف</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label required">وصف المصروف</label>
+            <input type="text" name="description" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">تاريخ المصروف</label>
+            <input type="date" name="cost_date" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">القيمة</label>
+            <div class="input-group">
+              <input type="number" name="cost" class="form-control" min="0.01" step="0.01" required>
+              <span class="input-group-text">$</span>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="2" class="form-control"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ المصروف</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% for sell in lot['sells'] %}
+<div class="modal modal-blur fade" id="sellEdit{{ sell['id'] }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" action="{{ base_url }}/sells/{{ sell['id'] }}/edit" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-pencil me-1"></i>تعديل عملية البيع</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label required">اسم المشتري</label>
+            <input type="text" name="buyer_name" class="form-control" value="{{ sell['buyer_name'] }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">تاريخ البيع</label>
+            <input type="date" name="sell_date" class="form-control" value="{{ sell['sell_date'] }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">الكمية (كغ)</label>
+            <input type="number" name="weight_kg" class="form-control" min="1" step="1"
+              value="{{ sell['weight_kg'] }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">سعر الكيلو</label>
+            <div class="input-group">
+              <input type="number" name="price_per_kg" class="form-control" min="0.01" step="0.01"
+                value="{{ sell['price_per_kg'] | money }}" required>
+              <span class="input-group-text">$</span>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="2" class="form-control">{{ sell['notes'] or '' }}</textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ التعديلات</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{% for cost in lot['costs'] %}
+<div class="modal modal-blur fade" id="costEdit{{ cost['id'] }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" action="{{ base_url }}/costs/{{ cost['id'] }}/edit" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-pencil me-1"></i>تعديل المصروف</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label required">وصف المصروف</label>
+            <input type="text" name="description" class="form-control" value="{{ cost['description'] }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">تاريخ المصروف</label>
+            <input type="date" name="cost_date" class="form-control" value="{{ cost['cost_date'] }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required">القيمة</label>
+            <div class="input-group">
+              <input type="number" name="cost" class="form-control" min="0.01" step="0.01"
+                value="{{ cost['cost'] | money }}" required>
+              <span class="input-group-text">$</span>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">ملاحظات</label>
+            <textarea name="notes" rows="2" class="form-control">{{ cost['notes'] or '' }}</textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إلغاء</button>
+        <button class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>حفظ التعديلات</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+  (function () {
+    const quantity = document.getElementById('sellQuantity');
+    const price = document.getElementById('sellPrice');
+    const preview = document.getElementById('saleProfitPreview');
+    if (!quantity || !price || !preview) return;
+
+    const basePerKg = Number(price.dataset.basePerKg);
+    const formatter = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    function updateSaleProfitPreview() {
+      const kg = Number(quantity.value);
+      const sellPrice = Number(price.value);
+      if (!Number.isFinite(kg) || kg <= 0 || !Number.isFinite(sellPrice) || sellPrice <= 0) {
+        preview.className = 'alert alert-secondary mb-0 py-2';
+        preview.textContent = 'أدخل الكمية وسعر البيع لمعرفة الربح المتوقع من هذه المبيعة.';
+        return;
+      }
+
+      const saleProfit = kg * (sellPrice - basePerKg);
+      preview.className = 'alert mb-0 py-2 ' + (saleProfit >= 0 ? 'alert-success' : 'alert-danger');
+      preview.textContent = (saleProfit >= 0 ? 'ربح متوقع من هذه المبيعة: ' : 'خسارة متوقعة من هذه المبيعة: ')
+        + formatter.format(Math.abs(saleProfit)) + '$';
+    }
+
+    quantity.addEventListener('input', updateSaleProfitPreview);
+    price.addEventListener('input', updateSaleProfitPreview);
+  })();
+</script>
+
+{% endblock %}

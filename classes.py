@@ -42,6 +42,11 @@ class PropertySellPayments:
       payment += row['payment']
     return payment
   
+  def get_property_payment_by_id(self, id):
+    for r in self.property_sell_payments_table:
+      if r['id'] == id:
+        return r
+  
   def get_payments_rows_by_property_id(self, property_id):
     rows = []
     for r in self.property_sell_payments_table:
@@ -147,6 +152,15 @@ class Properties(PropertiesImprovements, PropertySellPayments):
       "property_sell_payments": self.get_payments_rows_by_property_id(property_id),
     }
 
+  def get_property_payment_receipt_by_id(self, id):
+    payment_row = self.get_property_payment_by_id(id)
+    if not payment_row:
+      return None                      # the route turns this into a 404
+    property_row = self.get_property_by_id(payment_row['property_id'])
+    if not property_row:
+      return None
+    return {'payment': payment_row, 'property': property_row}
+  
   @property
   def property_html_dict(self):
     if len(self.property_table) <= 0:
@@ -313,6 +327,8 @@ class CropLot(CropSell, CropCosts):
     super().__init__()
     self.crop_lot_table = get_crop_lot()
 
+
+  
   def get_crop_lots_with_all_data(self, crop_id=None):
     lots = []
     for l in self.crop_lot_table:
@@ -321,14 +337,23 @@ class CropLot(CropSell, CropCosts):
           continue
       l_costs = self.get_crop_costs_by_lot_id(l['id'])
       l_sells = self.get_crop_sells_by_lot_id(l['id'])
-      l['total_lot_base'] = l['weight_kg'] * l['price_per_kg']
       l['total_lot_costs'] = sum([c['cost'] for c in l_costs])
+      l['total_lot_purchase'] = l['weight_kg'] * l['price_per_kg']
+      l['total_lot_base'] = l['total_lot_purchase'] + l['total_lot_costs']
+      l['lot_base_per_kg'] = l['total_lot_base'] / l['weight_kg']
       l['total_lot_sells'] = sum([s['weight_kg'] * s['price_per_kg'] for s in l_sells])
-      l['total_lot_profit'] = sum([s['weight_kg'] * (s['price_per_kg'] - l['price_per_kg']) for s in l_sells])
-      l['lot_remainding_kg'] = l['weight_kg'] - sum([s['weight_kg'] for s in l_sells])
+      sold_kg = sum(s['weight_kg'] for s in l_sells)
+      l['total_lot_profit'] = max(0, l['total_lot_sells'] - l['total_lot_base'])
+      l['lot_remainding_kg'] = l['weight_kg'] - sold_kg
+      l['lot_frozen_money'] = max(0, l['total_lot_base'] - l['total_lot_sells'])
       lots.append(l)
     return lots
-
+  def get_crop_lots_with_sells_and_costs(self, crop_id):
+    lots = self.get_crop_lots_with_all_data(crop_id)
+    for l in lots:
+      l['sells'] = self.get_crop_sells_by_lot_id(l['id'])
+      l['costs'] = self.get_crop_costs_by_lot_id(l['id'])
+    return lots
   def get_crop_lots_with_all_data_by_crop_id(self, crop_id):
     return self.get_crop_lots_with_all_data(crop_id)
 
@@ -337,53 +362,58 @@ class Crop(CropLot):
   def __init__(self):
     super().__init__()
     self.crop_table = get_crop()
-  
-  @property
-  def total_base():
-    pass
-  
+
+  def get_crop_by_id(self, id):
+    for c in self.crop_table:
+      if c['id'] == id:
+        return c
+
   @property
   def crop_table_with_all_data(self):
     rows = []
     for c in self.crop_table:
       c_lots = self.get_crop_lots_with_all_data_by_crop_id(c['id'])
-      c['total_crop_base'] = sum([l['weight_kg'] * l['price_per_kg'] for l in c_lots])
-      c['total_crop_sells'] = sum([l['total_lot_sells'] for l in c_lots])
-      c['total_crop_costs'] = sum([l['total_lot_costs'] for l in c_lots])
-      c['total_crop_profit'] = sum([l['total_lot_profit'] for l in c_lots])
+      c['total_crop_base'] = sum(l['total_lot_base'] for l in c_lots)
+      c['total_crop_sells'] = sum(l['total_lot_sells'] for l in c_lots)
+      c['total_crop_costs'] = sum(l['total_lot_costs'] for l in c_lots)
+      c['total_crop_profit'] = sum(l['total_lot_profit'] for l in c_lots)
+      c['total_crop_frozen_money'] = sum(l['lot_frozen_money'] for l in c_lots)
+      # short names, the same ones the other sections use
+      c['base'] = c['total_crop_base']
+      c['profit'] = c['total_crop_profit']
+      c['frozen_money'] = c['total_crop_frozen_money']
       rows.append(c)
     return rows
-  @property
-  def total_crop_frozen_money(self):
-    
-    return sum(c['total_crop_base'] for c in self.crop_table_with_all_data)
+
   @property
   def crop_html_dict(self):
-    if len(self.crop_table) <= 0:
-      if len(self.crop_table) == 0:
-        content = 'خطأ: لاتوجد محاصيل بعد.'
-      else:
-        content = 'خطأ: مشكلة في عدد المحاصيل.'
+    if len(self.crop_table) == 0:
       return {
         'icon': 'ti-plant-2',
         'status': 'error',
-        'content': content,
+        'content': 'خطأ: لاتوجد محاصيل بعد.',
         'name': 'محاصيل',
         'url': '/crop',
-        'base': 0,
-        'profit': 0
+        'frozen_money': 0,      # this key was missing, which crashed the page
+        'profit': 0,
       }
-    else:
-      return {
-        'icon': 'ti-plant-2',
-        'status': 'success',
-        'content': self.crop_table_with_all_data,
-        'name': 'محاصيل',
-        'url': '/crop',
-        'frozen_money': self.total_crop_frozen_money,
-        'profit': sum(c['total_crop_profit'] for c in self.crop_table_with_all_data),
-      }
+    rows = self.crop_table_with_all_data     # calculated once
+    return {
+      'icon': 'ti-plant-2',
+      'status': 'success',
+      'content': rows,
+      'name': 'محاصيل',
+      'url': '/crop',
+      'frozen_money': sum(c['frozen_money'] for c in rows),
+      'profit': sum(c['profit'] for c in rows),
+    }
 
+  # data for /crop/<id>
+  def crop_lots_html_dict(self, crop_id):
+    return {
+      'current_crop': self.get_crop_by_id(crop_id),
+      'lots': self.get_crop_lots_with_sells_and_costs(crop_id),
+    }
 # ===== App ===== 
 class App(Properties, Customers, Crop):
   def __init__(self):

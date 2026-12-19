@@ -1,12 +1,16 @@
-from flask import Flask, render_template, request, redirect, flash
+from flask import Flask, render_template, request, redirect, flash, abort
 from dicts import *
 from db_write import *
 from classes import *
 from check_date import *
-import json
+import json, threading, math
+from db import new_db
+new_db()
+
 app = Flask(__name__)
 app.secret_key = "wooooooohoooooo"
-# app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 60
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 60
+
 # Context
 @app.context_processor
 def inject_db():
@@ -838,7 +842,6 @@ def customer_record_delete(id, customer_id):
 #   delete_customer_records(id)
 #   flash(json.dumps({"msg": "حُذِفَت السجلّات"}), "success")
 #   return redirect(f"/customer")
-
 @app.route('/crop')
 def crop():
   # return render_template("404.html")
@@ -855,9 +858,548 @@ def crop_add():
   flash(json.dumps({"msg": "أُضيف المحصول"}), "success")
   return redirect("/crop")
 
+@app.route('/crop/<int:id>/lots')
+def crop_lots(id):
+  a = App()
+  if not a.get_crop_by_id(id):
+    flash(json.dumps({"msg": "خطأ: المحصول غير موجود"}), "error")
+    return redirect("/crop")
+  return render_template('crop_lots.html', title='المحصول', **a.crop_lots_html_dict(id))
 
+@app.route('/crop/<int:crop_id>/lots/<int:lot_id>/info')
+def crop_lot_info(crop_id, lot_id):
+  a = App()
+  current_crop = a.get_crop_by_id(crop_id)
+  if not current_crop:
+    flash(json.dumps({"msg": "خطأ: المحصول غير موجود"}), "error")
+    return redirect("/crop")
+  lot = next(
+    (lot for lot in a.get_crop_lots_with_sells_and_costs(crop_id) if lot['id'] == lot_id),
+    None
+  )
+  if not lot:
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  return render_template(
+    'crop_lot_info.html',
+    title=f"دفعة {current_crop['name']}",
+    current_crop=current_crop,
+    lot=lot,
+  )
 
+# ===== Crop lots / sells / costs =====
+
+# ---- helpers ----
+def find_crop_lot(crop_id, lot_id):
+  # the lot, only if it belongs to this crop
+  lot = get_crop_lot_by_id(lot_id)
+  if lot and lot['crop_id'] == crop_id:
+    return lot
+  return None
+
+def crop_lot_remaining_kg(lot, exclude_sell_id=None):
+  sold = sum(s['weight_kg'] for s in get_crop_lot_sell(lot['id']) if s['id'] != exclude_sell_id)
+  return lot['weight_kg'] - sold
+
+# each check returns an error message, or None when everything is fine
+# (it also turns weight_kg into an int)
+def check_crop_lot_form(args):
+  if not (args.get('weight_kg', '').strip() and args.get('price_per_kg', '').strip() and args.get('buy_date', '').strip()):
+    return "خطأ: الرجاء ملئ جميع الحقول الإجبارية"
+  try:
+    args['weight_kg'] = int(args['weight_kg'])
+  except (ValueError, TypeError):
+    return "خطأ: الوزن غير صحيح"
+  if not args['weight_kg'] > 0:
+    return "خطأ: يجب أن يكون الوزن أكبر من صفر"
+  try:
+    price = float(args['price_per_kg'])
+  except (ValueError, TypeError):
+    return "خطأ: سعر الكيلو غير صحيح"
+  if not price > 0:
+    return "خطأ: يجب أن يكون سعر الكيلو أكبر من صفر"
+  if not is_date(args['buy_date']):
+    return "خطأ: تاريخ غير صحيح"
+  return None
+
+def check_crop_sell_form(args):
+  if not (args.get('buyer_name', '').strip() and args.get('weight_kg', '').strip() and args.get('price_per_kg', '').strip() and args.get('sell_date', '').strip()):
+    return "خطأ: الرجاء ملئ جميع الحقول الإجبارية"
+  try:
+    args['weight_kg'] = int(args['weight_kg'])
+  except (ValueError, TypeError):
+    return "خطأ: الوزن غير صحيح"
+  if not args['weight_kg'] > 0:
+    return "خطأ: يجب أن يكون الوزن أكبر من صفر"
+  try:
+    price = float(args['price_per_kg'])
+  except (ValueError, TypeError):
+    return "خطأ: سعر الكيلو غير صحيح"
+  if not price > 0:
+    return "خطأ: يجب أن يكون سعر الكيلو أكبر من صفر"
+  if not is_date(args['sell_date']):
+    return "خطأ: تاريخ غير صحيح"
+  return None
+
+def check_crop_cost_form(args):
+  if not (args.get('description', '').strip() and args.get('cost', '').strip() and args.get('cost_date', '').strip()):
+    return "خطأ: الرجاء ملئ جميع الحقول الإجبارية"
+  try:
+    cost = float(args['cost'])
+  except (ValueError, TypeError):
+    return "خطأ: قيمة المصروف غير صحيحة"
+  if not cost > 0:
+    return "خطأ: يجب أن تكون قيمة المصروف أكبر من صفر"
+  if not is_date(args['cost_date']):
+    return "خطأ: تاريخ غير صحيح"
+  return None
+
+# ---- lots ----
+@app.route('/crop/<int:crop_id>/lots/add', methods=["POST"])
+def crop_lot_add(crop_id):
+  args = dict(request.form)
+  if not get_crop(crop_id):
+    flash(json.dumps({"msg": "خطأ: المحصول غير موجود"}), "error")
+    return redirect("/crop")
+  args['crop_id'] = crop_id
+  error = check_crop_lot_form(args)
+  if error:
+    flash(json.dumps({"msg": error}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  add_crop_lot_record(args)
+  flash(json.dumps({"msg": "أُضيفت الدفعة"}), "success")
+  return redirect(f"/crop/{crop_id}/lots")
+
+@app.route('/crop/<int:crop_id>/lots/<int:id>/edit', methods=["POST"])
+def crop_lot_edit(crop_id, id):
+  args = dict(request.form)
+  lot = find_crop_lot(crop_id, id)
+  if not lot:
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  args['id'] = id
+  error = check_crop_lot_form(args)
+  if error:
+    flash(json.dumps({"msg": error}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  sold_kg = lot['weight_kg'] - crop_lot_remaining_kg(lot)
+  if args['weight_kg'] < sold_kg:
+    flash(json.dumps({"msg": f"خطأ: الوزن أقل من الكمية المباعة مسبقاً ({sold_kg} كغ)"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  edit_crop_lot_record(args)
+  flash(json.dumps({"msg": "عُدِّلت الدفعة"}), "info")
+  return redirect(f"/crop/{crop_id}/lots")
+
+@app.route('/crop/<int:crop_id>/lots/<int:id>/delete', methods=["POST"])
+def crop_lot_delete(crop_id, id):
+  if not find_crop_lot(crop_id, id):
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  if get_crop_lot_sell(id) or get_crop_lot_costs(id):
+    flash(json.dumps({"msg": "خطأ: احذف مبيعات ومصاريف الدفعة أولاً"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  delete_crop_lot_record(id)
+  flash(json.dumps({"msg": "حُذِفت الدفعة"}), "warning")
+  return redirect(f"/crop/{crop_id}/lots")
+
+# ---- sells ----
+@app.route('/crop/<int:crop_id>/lots/<int:lot_id>/sells/add', methods=["POST"])
+def crop_lot_sell_add(crop_id, lot_id):
+  args = dict(request.form)
+  lot = find_crop_lot(crop_id, lot_id)
+  if not lot:
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  args['lot_id'] = lot_id
+  error = check_crop_sell_form(args)
+  if error:
+    flash(json.dumps({"msg": error}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  remaining = crop_lot_remaining_kg(lot)
+  if args['weight_kg'] > remaining:
+    flash(json.dumps({"msg": f"خطأ: الكمية المتبقية في الدفعة {remaining} كغ فقط"}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  add_crop_lot_sell_record(args)
+  flash(json.dumps({"msg": "أُضيفت عملية البيع"}), "success")
+  return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+
+@app.route('/crop/<int:crop_id>/lots/<int:lot_id>/sells/<int:id>/edit', methods=["POST"])
+def crop_lot_sell_edit(crop_id, lot_id, id):
+  args = dict(request.form)
+  lot = find_crop_lot(crop_id, lot_id)
+  if not lot:
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  sell = get_crop_lot_sell_by_id(id)
+  if not sell or sell['lot_id'] != lot_id:
+    flash(json.dumps({"msg": "خطأ: عملية البيع غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  args['id'] = id
+  error = check_crop_sell_form(args)
+  if error:
+    flash(json.dumps({"msg": error}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  remaining = crop_lot_remaining_kg(lot, exclude_sell_id=id)    # without the sale being edited
+  if args['weight_kg'] > remaining:
+    flash(json.dumps({"msg": f"خطأ: الكمية المتاحة للبيع {remaining} كغ فقط"}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  edit_crop_lot_sell_record(args)
+  flash(json.dumps({"msg": "عُدِّلت عملية البيع"}), "info")
+  return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+
+@app.route('/crop/<int:crop_id>/lots/<int:lot_id>/sells/<int:id>/delete', methods=["POST"])
+def crop_lot_sell_delete(crop_id, lot_id, id):
+  if not find_crop_lot(crop_id, lot_id):
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  sell = get_crop_lot_sell_by_id(id)
+  if not sell or sell['lot_id'] != lot_id:
+    flash(json.dumps({"msg": "خطأ: عملية البيع غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  delete_crop_lot_sell_record(id)
+  flash(json.dumps({"msg": "حُذِفت عملية البيع"}), "warning")
+  return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+
+# ---- costs ----
+@app.route('/crop/<int:crop_id>/lots/<int:lot_id>/costs/add', methods=["POST"])
+def crop_lot_cost_add(crop_id, lot_id):
+  args = dict(request.form)
+  if not find_crop_lot(crop_id, lot_id):
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  if get_crop_lot_sell(lot_id):
+    flash(json.dumps({"msg": "خطأ: لا يمكن إضافة مصاريف بعد تسجيل أول عملية بيع"}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  args['lot_id'] = lot_id
+  error = check_crop_cost_form(args)
+  if error:
+    flash(json.dumps({"msg": error}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  add_crop_lot_costs_record(args)
+  flash(json.dumps({"msg": "أُضيف المصروف"}), "success")
+  return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+
+@app.route('/crop/<int:crop_id>/lots/<int:lot_id>/costs/<int:id>/edit', methods=["POST"])
+def crop_lot_cost_edit(crop_id, lot_id, id):
+  args = dict(request.form)
+  if not find_crop_lot(crop_id, lot_id):
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  cost = get_crop_lot_costs_by_id(id)
+  if not cost or cost['lot_id'] != lot_id:
+    flash(json.dumps({"msg": "خطأ: المصروف غير موجود"}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  args['id'] = id
+  error = check_crop_cost_form(args)
+  if error:
+    flash(json.dumps({"msg": error}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  edit_crop_lot_costs_record(args)
+  flash(json.dumps({"msg": "عُدِّل المصروف"}), "info")
+  return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+
+@app.route('/crop/<int:crop_id>/lots/<int:lot_id>/costs/<int:id>/delete', methods=["POST"])
+def crop_lot_cost_delete(crop_id, lot_id, id):
+  if not find_crop_lot(crop_id, lot_id):
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+    return redirect(f"/crop/{crop_id}/lots")
+  cost = get_crop_lot_costs_by_id(id)
+  if not cost or cost['lot_id'] != lot_id:
+    flash(json.dumps({"msg": "خطأ: المصروف غير موجود"}), "error")
+    return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+  delete_crop_lot_costs_record(id)
+  flash(json.dumps({"msg": "حُذِف المصروف"}), "warning")
+  return redirect(f"/crop/{crop_id}/lots/{lot_id}/info")
+
+PROJECT_RECORD_RULES = {
+  'carpenter': {
+    'required': ('carpenter_name', 'payment', 'record_date'),
+    'positive': ('payment',), 'dates': ('record_date',),
+    'labels': {'payment': 'الأجر'},
+  },
+  'gravel': {
+    'required': ('quantity_m', 'price_per_m', 'record_date', 'supplier'),
+    'positive': ('quantity_m', 'price_per_m'), 'dates': ('record_date',),
+    'labels': {'quantity_m': 'الكمية', 'price_per_m': 'السعر'},
+  },
+  'cement': {
+    'required': ('quantity_bags', 'price_per_bag', 'record_date', 'supplier'),
+    'integers': ('quantity_bags',), 'positive': ('price_per_bag',), 'dates': ('record_date',),
+    'labels': {'quantity_bags': 'عدد الأكياس', 'price_per_bag': 'السعر'},
+  },
+  'steel': {
+    'required': ('weight_kg', 'price_per_kg', 'record_date', 'supplier'),
+    'integers': ('weight_kg',), 'positive': ('price_per_kg',), 'dates': ('record_date',),
+    'labels': {'weight_kg': 'الوزن', 'price_per_kg': 'السعر'},
+  },
+  'block': {
+    'required': ('quantity_pieces', 'block_type', 'price_per_piece', 'record_date'),
+    'integers': ('quantity_pieces',), 'positive': ('price_per_piece',), 'dates': ('record_date',),
+    'labels': {'quantity_pieces': 'عدد القطع', 'price_per_piece': 'السعر'},
+  },
+  'crane': {
+    'required': ('roof_level', 'cost', 'record_date'),
+    'integers': ('roof_level',),
+    'positive': ('cost',), 
+    'dates': ('record_date',),
+    'labels': {'roof_level': 'الطابق', 'cost': 'التكلفة'},
+  },
+  'expense': {
+    'required': ('description', 'cost', 'record_date'),
+    'positive': ('cost',), 'dates': ('record_date',),
+    'labels': {'cost': 'التكلفة'},
+  },
+  'result': {
+    'required': ('description',), 'positive': (), 'dates': (),
+    'labels': {},
+  },
+}
+MAX_SQLITE_INTEGER = 9_223_372_036_854_775_807
+
+@app.route('/projects')
+def projects():
+  project_section = get_projects_dict()
+  project_rows = project_section['content'] if project_section['status'] == 'success' else []
+  return render_template('projects.html', title='المشاريع', projects=project_rows)
+
+@app.route('/projects/add', methods=["POST"])
+def project_add():
+  args = dict(request.form)
+  if not args.get('name', '').strip():
+    flash(json.dumps({"msg": "خطأ: اسم المشروع مطلوب"}), "error")
+    return redirect('/projects')
+  args['name'] = args['name'].strip()
+  add_project(args)
+  flash(json.dumps({"msg": "أُضيف المشروع"}), "success")
+  return redirect('/projects')
+
+@app.route('/projects/<int:project_id>/info')
+def project_info(project_id):
+  project = get_project_info_dict(project_id)
+  if not project:
+    flash(json.dumps({"msg": "خطأ: المشروع غير موجود"}), "error")
+    return redirect('/projects')
+  return render_template('project_info.html', title=project['name'], project=project)
+
+@app.route('/projects/<int:project_id>/records/<kind>/<int:record_id>/info')
+def project_record_info(project_id, kind, record_id):
+  record_info = get_project_record_info_dict(project_id, kind, record_id)
+  if not record_info:
+    flash(json.dumps({"msg": "خطأ: السجل غير موجود"}), "error")
+    return redirect(f"/projects/{project_id}/info")
+  title = record_info['record'].get('description') or record_info['section']['title']
+  return render_template(
+    'project_record_info.html',
+    title=title,
+    record_info=record_info,
+  )
+
+@app.route('/projects/<int:project_id>/edit', methods=["POST"])
+def project_edit(project_id):
+  project = get_project(project_id)
+  if not project:
+    flash(json.dumps({"msg": "خطأ: المشروع غير موجود"}), "error")
+    return redirect('/projects')
+  name = request.form.get('name', '').strip()
+  if not name:
+    flash(json.dumps({"msg": "خطأ: اسم المشروع مطلوب"}), "error")
+    return redirect(f"/projects/{project_id}/info")
+  edit_project({'id': project_id, 'name': name, 'notes': request.form.get('notes', '').strip()})
+  flash(json.dumps({"msg": "عُدِّل المشروع"}), "info")
+  return redirect(f"/projects/{project_id}/info")
+
+@app.route('/projects/<int:project_id>/delete', methods=["POST"])
+def project_delete(project_id):
+  if not get_project(project_id):
+    flash(json.dumps({"msg": "خطأ: المشروع غير موجود"}), "error")
+    return redirect('/projects')
+  delete_project(project_id)
+  flash(json.dumps({"msg": "حُذِف المشروع وجميع سجلاته"}), "warning")
+  return redirect('/projects')
+
+def check_project_record(kind, args):
+  rules = PROJECT_RECORD_RULES.get(kind)
+  if not rules:
+    return "خطأ: نوع السجل غير معروف"
+  if any(not args.get(field, '').strip() for field in rules['required']):
+    return "خطأ: الرجاء ملء جميع الحقول الإجبارية"
+  for field in rules.get('integers', ()):
+    try:
+      args[field] = int(args[field])
+    except (ValueError, TypeError):
+      return f"خطأ: قيمة {rules['labels'][field]} غير صحيحة"
+    if args[field] <= 0:
+      return f"خطأ: يجب أن تكون {rules['labels'][field]} أكبر من صفر"
+  for field in rules.get('positive', ()):
+    try:
+      value = float(args[field])
+      cents = money_to_db(args[field]) if field in PROJECT_RECORD_CONFIG[kind][2] else None
+    except (ValueError, TypeError, ArithmeticError):
+      return f"خطأ: قيمة {rules['labels'][field]} غير صحيحة"
+    if not math.isfinite(value) or value <= 0 or (
+      cents is not None and (cents <= 0 or cents > MAX_SQLITE_INTEGER)
+    ):
+      return f"خطأ: يجب أن تكون {rules['labels'][field]} أكبر من صفر"
+  for field in rules.get('dates', ()):
+    if not is_date(args[field]):
+      return "خطأ: تاريخ غير صحيح"
+  if kind == 'crane':
+    if args['roof_level'] not in range(1, 5):
+      return "خطأ: الطابق يجب أن يكون بين 1 و4"
+    if is_crane_level_exsists(args['roof_level']):
+      return "خطأ: أُنجز الطابق مسبقاً"
+  return None
+
+@app.route('/projects/<int:project_id>/records/<kind>/add', methods=["POST"])
+def project_record_add(project_id, kind):
+  if not get_project(project_id):
+    flash(json.dumps({"msg": "خطأ: المشروع غير موجود"}), "error")
+    return redirect('/projects')
+  args = dict(request.form)
+  error = check_project_record(kind, args)
+  if error:
+    flash(json.dumps({"msg": error}), "error")
+    return redirect(f"/projects/{project_id}/info")
+  args['project_id'] = project_id
+  if kind == 'result':
+    args.update({'buyer_name': None, 'sell_price': None, 'sell_date': None})
+  add_project_record(kind, args)
+  flash(json.dumps({"msg": "أُضيف السجل"}), "success")
+  return redirect(f"/projects/{project_id}/info")
+
+@app.route('/projects/<int:project_id>/records/<kind>/<int:record_id>/delete', methods=["POST"])
+def project_record_delete(project_id, kind, record_id):
+  if not get_project(project_id):
+    flash(json.dumps({"msg": "خطأ: المشروع غير موجود"}), "error")
+    return redirect('/projects')
+  if kind not in PROJECT_RECORD_CONFIG or not delete_project_record(kind, record_id, project_id):
+    flash(json.dumps({"msg": "خطأ: السجل غير موجود"}), "error")
+    return redirect(f"/projects/{project_id}/info")
+  flash(json.dumps({"msg": "حُذِف السجل"}), "warning")
+  return redirect(f"/projects/{project_id}/info")
+
+@app.route('/projects/<int:project_id>/records/result/<int:result_id>/sell', methods=["POST"])
+def project_result_sell(project_id, result_id):
+  result = get_project_result_by_id(result_id)
+  if not result or result['project_id'] != project_id:
+    flash(json.dumps({"msg": "خطأ: النتيجة غير موجودة"}), "error")
+    return redirect(f"/projects/{project_id}/info")
+  if result['sell_price']:
+    flash(json.dumps({"msg": "خطأ: تم تسجيل بيع هذه النتيجة مسبقاً"}), "error")
+    return redirect(f"/projects/{project_id}/records/result/{result_id}/info")
+
+  buyer_name = request.form.get('buyer_name', '').strip()
+  sell_price = request.form.get('sell_price', '').strip()
+  sell_date = request.form.get('sell_date', '').strip()
+  if not buyer_name:
+    flash(json.dumps({"msg": "خطأ: اسم المشتري مطلوب عند البيع"}), "error")
+    return redirect(f"/projects/{project_id}/records/result/{result_id}/info")
+  try:
+    sale_value = float(sell_price)
+    sale_cents = money_to_db(sell_price)
+    if (
+      not math.isfinite(sale_value)
+      or sale_value <= 0
+      or sale_cents <= 0
+      or sale_cents > MAX_SQLITE_INTEGER
+    ):
+      raise ValueError
+  except (ValueError, TypeError, ArithmeticError):
+    flash(json.dumps({"msg": "خطأ: قيمة البيع غير صحيحة"}), "error")
+    return redirect(f"/projects/{project_id}/records/result/{result_id}/info")
+  if not is_date(sell_date):
+    flash(json.dumps({"msg": "خطأ: تاريخ البيع غير صحيح"}), "error")
+    return redirect(f"/projects/{project_id}/records/result/{result_id}/info")
+
+  if not add_project_result_sale({
+    'id': result_id,
+    'project_id': project_id,
+    'buyer_name': buyer_name,
+    'sell_price': sell_price,
+    'sell_date': sell_date,
+  }):
+    flash(json.dumps({"msg": "خطأ: تعذر تسجيل البيع"}), "error")
+    return redirect(f"/projects/{project_id}/records/result/{result_id}/info")
+  flash(json.dumps({"msg": "سُجِّل بيع النتيجة"}), "success")
+  return redirect(f"/projects/{project_id}/records/result/{result_id}/info")
+
+@app.route('/projects/<int:project_id>/results/<int:result_id>/payments/add', methods=["POST"])
+def project_result_payment_add(project_id, result_id):
+  project = get_project(project_id)
+  result = get_project_result_by_id(result_id)
+  if not project or not result or result['project_id'] != project_id:
+    flash(json.dumps({"msg": "خطأ: نتيجة المشروع غير موجودة"}), "error")
+    return redirect(f"/projects/{project_id}/info")
+  result_info_url = f"/projects/{project_id}/records/result/{result_id}/info"
+  amount = request.form.get('payment', '').strip()
+  payment_date = request.form.get('payment_date', '').strip()
+  try:
+    amount_value = float(amount)
+    payment_cents = money_to_db(amount)
+    if (
+      not math.isfinite(amount_value)
+      or amount_value <= 0
+      or payment_cents <= 0
+      or payment_cents > MAX_SQLITE_INTEGER
+    ):
+      raise ValueError
+  except (ValueError, TypeError, ArithmeticError):
+    flash(json.dumps({"msg": "خطأ: قيمة الدفعة غير صحيحة"}), "error")
+    return redirect(result_info_url)
+  if not is_date(payment_date):
+    flash(json.dumps({"msg": "خطأ: تاريخ الدفعة غير صحيح"}), "error")
+    return redirect(result_info_url)
+  if not result['sell_price']:
+    flash(json.dumps({"msg": "خطأ: أضف سعر البيع لنتيجة المشروع قبل تسجيل الدفعات"}), "error")
+    return redirect(result_info_url)
+  payments = get_project_result_payments(result_id)
+  remaining = max(0, result['sell_price'] - sum(payment['payment'] for payment in payments))
+  if payment_cents > remaining:
+    flash(json.dumps({"msg": f"خطأ: المبلغ المتبقي للتحصيل {remaining / 100:,.2f}$ فقط"}), "error")
+    return redirect(result_info_url)
+  add_project_result_payment({
+    'project_result_id': result_id,
+    'payment': amount,
+    'payment_date': payment_date,
+    'notes': request.form.get('notes', '').strip(),
+  })
+  flash(json.dumps({"msg": "سُجِّلت الدفعة"}), "success")
+  return redirect(result_info_url)
+
+@app.route('/projects/<int:project_id>/results/<int:result_id>/payments/<int:payment_id>/delete', methods=["POST"])
+def project_result_payment_delete(project_id, result_id, payment_id):
+  project = get_project(project_id)
+  result = get_project_result_by_id(result_id)
+  if not project or not result or result['project_id'] != project_id:
+    flash(json.dumps({"msg": "خطأ: نتيجة المشروع غير موجودة"}), "error")
+    return redirect(f"/projects/{project_id}/info")
+  result_info_url = f"/projects/{project_id}/records/result/{result_id}/info"
+  payment = get_project_result_payments_by_id(payment_id)
+  if not payment or payment['project_result_id'] != result_id:
+    flash(json.dumps({"msg": "خطأ: الدفعة غير موجودة"}), "error")
+  elif delete_project_result_payment(payment_id, result_id):
+    flash(json.dumps({"msg": "حُذِفت الدفعة"}), "warning")
+  return redirect(result_info_url)
+
+RECEIPTS = {
+  "property_payment": ("receipts/property_payment.html", Properties().get_property_payment_receipt_by_id),
+  # "project_payment":  ("receipts/project_payment.html",  get_project_payment_receipt),
+  # "crop_sell":        ("receipts/crop_sell.html",        get_crop_sell_receipt),
+}
+
+@app.route("/receipt/<kind>/<int:record_id>")
+def receipt(kind, record_id):
+  if kind not in RECEIPTS:
+    abort(404)
+  template, loader = RECEIPTS[kind]
+  data = loader(record_id)          # reads from the DB, returns a dict or None
+  if not data:
+    abort(404)
+  return render_template(template, r=data)
 
 if __name__ == '__main__':
-  new_db()
-  app.run(host='0.0.0.0',port=5005,debug=True)
+  threading.Thread(
+      target=lambda: app.run(host='127.0.0.1', port=5005, debug=False, use_reloader=False, threaded=True),
+      daemon=True
+    ).start()
+  app.run(host='127.0.0.1',port=5005)
