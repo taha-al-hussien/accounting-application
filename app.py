@@ -1,3 +1,4 @@
+import sys, os
 from flask import Flask, render_template, request, redirect, flash, abort
 from dicts import *
 from db_write import *
@@ -7,7 +8,15 @@ import json, threading, math
 from db import new_db
 new_db()
 
-app = Flask(__name__)
+if getattr(sys, "frozen", False):
+  _log = open(os.path.join(os.path.dirname(sys.executable), "app.log"), "a", encoding="utf-8", buffering=1)
+  sys.stdout = sys.stderr = _log
+
+def resource_path(p):
+  base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+  return os.path.join(base, p)
+
+app = Flask(__name__, template_folder=resource_path('templates'), static_folder=resource_path('static'))
 app.secret_key = "wooooooohoooooo"
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 60
 
@@ -1398,8 +1407,27 @@ def receipt(kind, record_id):
   return render_template(template, r=data)
 
 if __name__ == '__main__':
-  threading.Thread(
+  if getattr(sys, "frozen", False):
+    # packaged program: server in the background + tray icon
+    import webbrowser, pystray
+    from PIL import Image
+    url = "http://127.0.0.1:5005"
+    threading.Thread(
       target=lambda: app.run(host='127.0.0.1', port=5005, debug=False, use_reloader=False, threaded=True),
       daemon=True
     ).start()
-  app.run(host='127.0.0.1',port=5005)
+    threading.Timer(1, lambda: webbrowser.open(url)).start()
+    try:
+      img = Image.open(resource_path("static/img/logo.png"))
+    except Exception:
+      img = Image.new("RGB", (64, 64), "#206bc4")
+    pystray.Icon(
+      "accounting", img, "المحاسبة",
+      menu=pystray.Menu(
+        pystray.MenuItem("فتح البرنامج", lambda: webbrowser.open(url), default=True),
+        pystray.MenuItem("إغلاق", lambda icon, item: (icon.stop(), os._exit(0))),
+      ),
+    ).run()
+  else:
+    # normal development run
+    app.run(host='127.0.0.1', port=5005, debug=True)
