@@ -6,3 +6,4 @@ app.db.bak
 test.py
 print_table.py
 test.json
+*.bak

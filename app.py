@@ -1422,7 +1422,7 @@ if __name__ == '__main__':
     except Exception:
       img = Image.new("RGB", (64, 64), "#206bc4")
     pystray.Icon(
-      "accounting", img, "المحاسبة",
+      "accounting", img, "المحاسبة" if sys.platform == "win32" else "Accounting",
       menu=pystray.Menu(
         pystray.MenuItem("فتح البرنامج", lambda: webbrowser.open(url), default=True),
         pystray.MenuItem("إغلاق", lambda icon, item: (icon.stop(), os._exit(0))),

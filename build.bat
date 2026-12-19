@@ -1,1 +1,1 @@
-pyinstaller --noconfirm --onedir --add-data "templates:templates" --add-data "static:static" --add-data "schema.sql:." app.py
+pyinstaller --noconfirm --onedir --noconsole --name accounting --add-data "templates;templates" --add-data "static;static" --add-data "schema.sql;." app.py
