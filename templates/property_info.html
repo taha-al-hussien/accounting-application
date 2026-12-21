@@ -247,10 +247,14 @@
 
         </div>
         <div class="col-lg-10" dir="ltr">
+          {% if property['payments_remainding'] %}
+            
           <button dir="rtl" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal"
             onclick="openPaymentAdd()">
             <i class="ti ti-plus me-1"></i>دفع قسط
           </button>
+
+          {% endif %}
 
         </div>
 

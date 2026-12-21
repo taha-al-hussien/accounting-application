@@ -118,7 +118,10 @@ class Properties(PropertiesImprovements, PropertySellPayments):
       tb = pwc['buy_price'] + pwc['costs']
       if p['sell_price'] and pwc['payments'] <= tb:
         frozen_money += tb - pwc['payments']
-        
+      elif p['sell_price'] and pwc['payments'] > tb:
+        frozen_money += 0
+      else:
+        frozen_money += tb
     return frozen_money
   
   @property
