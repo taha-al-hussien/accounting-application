@@ -1,0 +1,349 @@
+{# ============================================================
+Universal payment receipt (prints on the same page)
+Put this file in templates/ and add, just before </body> in layout.html:
+<script src="/static/js/qrcode.js"></script>
+{% include "_receipt_print.html" %}
+(#print-area must be a direct child of
+
+<body>)
+  ============================================================ #}
+
+  <div id="print-area" aria-hidden="true" data-shop="{{ app['content']['trader_name'] }}"
+    data-phone="{{ app['content']['phone_number'] }}" data-company-name="{{ app['content']['company_name'] }}"
+    data-logo="{{ url_for('static', filename='img/logo.png') }}">
+  </div>
+
+  <style>
+    /* nothing shows on screen */
+    #print-area {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        size: A4;
+        margin: 0;
+      }
+
+      /* only while a receipt is being printed: normal Ctrl+P keeps working */
+      html:has(body.printing-receipt) {
+        background: #fff !important;
+      }
+
+      body.printing-receipt {
+        background: #fff !important;
+        color: #000 !important;
+        margin: 0 !important;
+      }
+
+      body.printing-receipt>*:not(#print-area) {
+        display: none !important;
+      }
+
+      body.printing-receipt #print-area {
+        display: block !important;
+      }
+
+      #print-area,
+      #print-area * {
+        color: #000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      /* ---- the receipt: one third of an A4 page ---- */
+      #print-area .rc {
+        font-family: "IBM Plex Sans Arabic", var(--tblr-font-sans-serif), sans-serif;
+        width: 210mm;
+        height: 99mm;
+        box-sizing: border-box;
+        overflow: hidden;
+        padding: 7mm 12mm 6mm;
+        direction: rtl;
+        background: #fff;
+        display: flex;
+        flex-direction: column;
+        gap: 3mm;
+        border-bottom: 1px dashed #999;
+        font-size: 11pt;
+        line-height: 1.35;
+      }
+
+      #print-area .rc-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6mm;
+        border-bottom: 1.5px solid #000;
+        padding-bottom: 2.5mm;
+      }
+
+      #print-area .rc-brand {
+        display: flex;
+        align-items: center;
+        gap: 3mm;
+        min-width: 0;
+      }
+
+      #print-area .rc-logo {
+        width: 14mm;
+        height: 14mm;
+        object-fit: contain;
+      }
+
+      #print-area .rc-shop-name {
+        font-size: 14pt;
+        font-weight: 700;
+      }
+
+      #print-area .rc-phone {
+        font-size: 10pt;
+        direction: ltr;
+        unicode-bidi: isolate;
+        text-align: right;
+      }
+
+      #print-area .rc-title {
+        font-size: 15pt;
+        font-weight: 700;
+        text-align: center;
+        flex: 1;
+      }
+
+      #print-area .rc-meta {
+        text-align: left;
+        font-size: 10pt;
+        direction: ltr;
+        unicode-bidi: isolate;
+      }
+
+      #print-area .rc-body {
+        flex: 1;
+        display: flex;
+        gap: 6mm;
+        min-height: 0;
+      }
+
+      #print-area .rc-main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3mm;
+        min-width: 0;
+      }
+
+      #print-area .rc-company {
+        font-size: 10.5pt;
+        color: #333;
+      }
+
+      /* the fields adapt: as many columns as fit */
+      #print-area .rc-fields {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(55mm, 1fr));
+        gap: 1.5mm 6mm;
+        align-content: start;
+      }
+
+      #print-area .rc-field {
+        display: flex;
+        gap: 2mm;
+        border-bottom: 1px dotted #999;
+        padding-bottom: 0.8mm;
+        min-width: 0;
+      }
+
+      #print-area .rc-field.wide {
+        grid-column: 1 / -1;
+      }
+
+      #print-area .rc-label {
+        color: #444;
+        white-space: nowrap;
+      }
+
+      #print-area .rc-label::after {
+        content: ":";
+      }
+
+      #print-area .rc-value {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      #print-area .rc-amount {
+        border: 2px solid #000;
+        border-radius: 2mm;
+        padding: 1.5mm 4mm;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14pt;
+        font-weight: 700;
+        margin-top: auto;
+      }
+
+      #print-area .rc-amount .num {
+        direction: ltr;
+        unicode-bidi: isolate;
+      }
+
+      #print-area .rc-side {
+        width: 28mm;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1mm;
+      }
+
+      #print-area .rc-qr {
+        width: 28mm;
+        height: 28mm;
+      }
+
+      #print-area .rc-qr svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      #print-area .rc-qrcode {
+        font-size: 8pt;
+        direction: ltr;
+        unicode-bidi: isolate;
+      }
+
+      #print-area .rc-foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 20mm;
+        font-size: 10pt;
+      }
+
+      #print-area .rc-foot div {
+        flex: 1;
+        text-align: center;
+        border-top: 1px solid #000;
+        padding-top: 1mm;
+      }
+    }
+  </style>
+
+  <script>
+    /*
+      Print button:
+        a button with a data-payment attribute holding the JSON below
+        (build it in Jinja with the tojson and forceescape filters, inside single quotes)
+  
+      data-payment (JSON):
+        code          required   QR text, e.g. "pro-1-23"
+        title         required   e.g. "إيصال دفعة عقار"
+        date          optional   shown under the code
+        amount        required   already formatted, e.g. "1,500.00$"
+        amount_label  optional   default "المبلغ"
+        fields        optional   [{ "label": "...", "value": "...", "wide": true }]
+    */
+    (function () {
+      let oldTitle = null;
+      const cleanName = s => String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+      const area = document.getElementById('print-area');
+      if (!area) return;
+
+      function el(tag, cls, text) {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined && text !== null) n.textContent = text;   // textContent: no HTML injection
+        return n;
+      }
+
+      function buildReceipt(p) {
+        const rc = el('div', 'rc');
+
+        // header: shop (logo + name + phone) | title | code and date
+        const head = el('div', 'rc-head');
+        const brand = el('div', 'rc-brand');
+        const logo = el('img', 'rc-logo'); logo.src = area.dataset.logo; logo.alt = '';
+        const shop = el('div', 'rc-shop');
+        shop.append(
+          el('div', 'rc-shop-name', area.dataset.shop),
+          el('div', 'rc-company', area.dataset.companyName),
+          el('div', 'rc-phone', '+' + area.dataset.phone)
+        ); brand.append(logo, shop);
+        const meta = el('div', 'rc-meta');
+        meta.append(el('div', '', p.code), el('div', '', p.date || ''));
+        head.append(brand, el('div', 'rc-title', p.title), meta);
+
+        // body: fields + amount | QR
+        const body = el('div', 'rc-body');
+        const main = el('div', 'rc-main');
+        const fields = el('div', 'rc-fields');
+        (p.fields || []).forEach(f => {
+          const row = el('div', 'rc-field' + (f.wide ? ' wide' : ''));
+          row.append(el('span', 'rc-label', f.label), el('span', 'rc-value', f.value));
+          fields.append(row);
+        });
+        const amount = el('div', 'rc-amount');
+        amount.append(el('span', '', p.amount_label || 'المبلغ'), el('span', 'num', p.amount));
+        main.append(fields, amount);
+
+        const side = el('div', 'rc-side');
+        const qrBox = el('div', 'rc-qr');
+        const qr = qrcode(0, 'M');
+        qr.addData(String(p.code));
+        qr.make();
+        qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });   // generated by the library only
+        side.append(qrBox, el('div', 'rc-qrcode', p.code));
+        body.append(main, side);
+
+        // signatures
+        const foot = el('div', 'rc-foot');
+        foot.append(el('div', '', 'توقيع المستلم'), el('div', '', 'توقيع الدافع'));
+
+        rc.append(head, body, foot);
+        return rc;
+      }
+
+      async function printPayment(btn) {
+        let p;
+        try { p = JSON.parse(btn.dataset.payment); }
+        catch (e) { alert('بيانات الإيصال غير صحيحة'); return; }
+        if (!p.code || !p.title || p.amount === undefined) { alert('بيانات الإيصال ناقصة'); return; }
+
+        area.replaceChildren(buildReceipt(p));
+
+        // wait for the logo and fonts, otherwise the first print can miss them
+        const logo = area.querySelector('.rc-logo');
+        try {
+          const f = '"IBM Plex Sans Arabic"';
+          await Promise.all([
+            logo.decode(),
+            document.fonts.load('400 12pt ' + f, 'إيصال'),
+            document.fonts.load('500 12pt ' + f, 'إيصال'),
+            document.fonts.load('600 12pt ' + f, 'إيصال'),
+            document.fonts.load('700 12pt ' + f, 'إيصال'),
+          ]);
+        } catch (e) { /* print anyway */ }
+        let oldTitle = null;
+        oldTitle = document.title;
+        document.title = cleanName(p.filename || p.code);
+        document.body.classList.add('printing-receipt');
+        window.print();
+      }
+
+      // clean up after the print dialog closes (print or cancel)
+      window.addEventListener('afterprint', function () {
+        document.body.classList.remove('printing-receipt');
+        area.replaceChildren();
+        if (oldTitle !== null) { document.title = oldTitle; oldTitle = null; }   // restore the page title
+      });
+
+      // any element with data-payment starts printing when clicked
+      document.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-payment]');
+        if (btn) { e.preventDefault(); printPayment(btn); }
+      });
+
+      window.printPayment = printPayment;
+    })();
+  </script>

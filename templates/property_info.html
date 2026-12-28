@@ -248,7 +248,7 @@
         </div>
         <div class="col-lg-10" dir="ltr">
           {% if property['payments_remainding'] %}
-            
+
           <button dir="rtl" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal"
             onclick="openPaymentAdd()">
             <i class="ti ti-plus me-1"></i>دفع قسط
@@ -288,11 +288,23 @@
               </td>
 
               <td class="text-nowrap">
-                {# print button: add it back once the receipt route exists #}
-                <a href="/receipt/property_payment/{{ r['id'] }}" target="_blank"
-                  class="btn btn-icon btn-ghost-secondary fs-2" title="إيصال">
+                {% set pay = {
+                "code": "pro-%d-%d" % (property['id'], r['id']),
+                "title": "إيصال دفعة عقار",
+                "date": r['payment_date'],
+                "amount": (r['payment'] | money.comma) ~ "$",
+                "filename": "إيصال - " ~ property['description'] ~ " - " ~ (property['buyer_name'] or "") ~ " - " ~ r['id'],
+                "fields": [
+                {"label": "العقار", "value": property['description']},
+                {"label": "اسم المشتري", "value": property['buyer_name']},
+                {"label": "قيمة البيع", "value": (property['sell_price'] | money.comma) ~ "$"},
+                {"label": "ملاحظات", "value": r['notes'] or "—", "wide": true}
+                ]
+                } %}
+                <button type="button" class="btn btn-icon btn-ghost-secondary fs-2" title="إيصال"
+                  data-payment='{{ pay | tojson | forceescape }}'>
                   <i class="ti ti-printer"></i>
-                </a>
+                </button>
 
                 <button class="btn btn-icon btn-ghost-secondary fs-2" title="تعديل" data-bs-toggle="modal"
                   data-bs-target="#paymentModal" data-id="{{ r['id'] }}" data-payment="{{ r['payment'] | money }}"

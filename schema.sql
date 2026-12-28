@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS app_options (
     id            INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id = 1),
     trader_name   TEXT NOT NULL,
     starting_base INTEGER NOT NULL CHECK (starting_base > 0), -- FLOATING NUMBER
+    phone_number  TEXT NOT NULL,
     created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

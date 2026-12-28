@@ -18,8 +18,8 @@
         <div class="text-secondary">
           {{ project['name'] }} · {{ section['title'] }} · رقم {{ record['id'] }}
           {% if is_result %}
-            {% if record['sold'] %}<span class="badge bg-green-lt text-green ms-2">تم البيع</span>
-            {% else %}<span class="badge bg-yellow-lt text-yellow ms-2">متاح للبيع</span>{% endif %}
+          {% if record['sold'] %}<span class="badge bg-green-lt text-green ms-2">تم البيع</span>
+          {% else %}<span class="badge bg-yellow-lt text-yellow ms-2">متاح للبيع</span>{% endif %}
           {% endif %}
         </div>
       </div>
@@ -41,63 +41,88 @@
 <!-- Summary -->
 <div class="row row-cards mb-4">
   {% if is_result %}
-    {% if record['sold'] %}
-    <div class="col-md-4">
-      <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
-        <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-tag fs-2"></i></span></div>
-        <div class="col">
-          <div class="text-secondary">قيمة البيع</div>
-          <div class="h3 mb-0"><span dir="ltr">{{ record['sell_price'] | money.comma }}</span>$</div>
+  {% if record['sold'] %}
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-tag fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">قيمة البيع</div>
+            <div class="h3 mb-0"><span dir="ltr">{{ record['sell_price'] | money.comma }}</span>$</div>
+          </div>
         </div>
-      </div></div></div>
+      </div>
     </div>
-    <div class="col-md-4">
-      <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
-        <div class="col-auto"><span class="avatar bg-green-lt"><i class="ti ti-cash fs-2"></i></span></div>
-        <div class="col">
-          <div class="text-secondary">المقبوض</div>
-          <div class="h3 mb-0 text-green"><span dir="ltr">{{ record['total_paid'] | money.comma }}</span>$</div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-green-lt"><i class="ti ti-cash fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">المقبوض</div>
+            <div class="h3 mb-0 text-green"><span dir="ltr">{{ record['total_paid'] | money.comma }}</span>$</div>
+          </div>
         </div>
-      </div></div></div>
+      </div>
     </div>
-    <div class="col-md-4">
-      <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
-        <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-hourglass fs-2"></i></span></div>
-        <div class="col">
-          <div class="text-secondary">المتبقي للتحصيل</div>
-          <div class="h3 mb-0 text-orange"><span dir="ltr">{{ record['payment_remaining'] | money.comma }}</span>$</div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-hourglass fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">المتبقي للتحصيل</div>
+            <div class="h3 mb-0 text-orange"><span dir="ltr">{{ record['payment_remaining'] | money.comma }}</span>$
+            </div>
+          </div>
         </div>
-      </div></div></div>
+      </div>
     </div>
-    {% endif %}
+  </div>
+  {% endif %}
   {% else %}
-    <div class="col-md-4">
-      <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
-        <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-category fs-2"></i></span></div>
-        <div class="col">
-          <div class="text-secondary">القسم</div>
-          <div class="h3 mb-0">{{ section['title'] }}</div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-blue-lt"><i class="ti ti-category fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">القسم</div>
+            <div class="h3 mb-0">{{ section['title'] }}</div>
+          </div>
         </div>
-      </div></div></div>
+      </div>
     </div>
-    <div class="col-md-4">
-      <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
-        <div class="col-auto"><span class="avatar bg-cyan-lt"><i class="ti ti-calendar fs-2"></i></span></div>
-        <div class="col">
-          <div class="text-secondary">تاريخ السجل</div>
-          <div class="h3 mb-0">{{ record['record_date'] }}</div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-cyan-lt"><i class="ti ti-calendar fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">تاريخ السجل</div>
+            <div class="h3 mb-0">{{ record['record_date'] }}</div>
+          </div>
         </div>
-      </div></div></div>
+      </div>
     </div>
-    <div class="col-md-4">
-      <div class="card card-sm"><div class="card-body"><div class="row align-items-center">
-        <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-coin fs-2"></i></span></div>
-        <div class="col">
-          <div class="text-secondary">تكلفة هذا السجل</div>
-          <div class="h3 mb-0"><span dir="ltr">{{ record['total_cost'] | money.comma }}</span>$</div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-sm">
+      <div class="card-body">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="avatar bg-orange-lt"><i class="ti ti-coin fs-2"></i></span></div>
+          <div class="col">
+            <div class="text-secondary">تكلفة هذا السجل</div>
+            <div class="h3 mb-0"><span dir="ltr">{{ record['total_cost'] | money.comma }}</span>$</div>
+          </div>
         </div>
-      </div></div></div>
+      </div>
     </div>
+  </div>
   {% endif %}
 </div>
 
@@ -123,78 +148,101 @@
 </div>
 
 {% if is_result %}
-  {% if not record['sold'] %}
-  <div class="card">
-    <div class="empty py-4">
-      <div class="empty-icon"><i class="ti ti-package fs-1"></i></div>
-      <p class="empty-title">عنصر متاح للبيع</p>
-      <p class="empty-subtitle text-secondary">لا يوجد مشترٍ أو مبلغ بيع حتى يتم تسجيل عملية البيع، وبعدها يمكنك تسجيل الدفعات.</p>
-      <div class="empty-action">
-        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#sellModal" onclick="openSell()">
-          <i class="ti ti-cash me-1"></i>تسجيل البيع
-        </button>
-      </div>
+{% if not record['sold'] %}
+<div class="card">
+  <div class="empty py-4">
+    <div class="empty-icon"><i class="ti ti-package fs-1"></i></div>
+    <p class="empty-title">عنصر متاح للبيع</p>
+    <p class="empty-subtitle text-secondary">لا يوجد مشترٍ أو مبلغ بيع حتى يتم تسجيل عملية البيع، وبعدها يمكنك تسجيل
+      الدفعات.</p>
+    <div class="empty-action">
+      <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#sellModal" onclick="openSell()">
+        <i class="ti ti-cash me-1"></i>تسجيل البيع
+      </button>
     </div>
   </div>
-  {% else %}
-  <!-- Payments -->
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">
-        <i class="ti ti-list-details me-1"></i>دفعات البيع ({{ record['payments'] | length }})
-        {% if record['payment_remaining'] == 0 %}<span class="badge bg-green-lt text-green ms-2">مكتمل التحصيل</span>{% endif %}
-      </h3>
-      {% if record['payment_remaining'] > 0 %}
-      <div class="card-actions">
-        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal" onclick="openPayment()">
-          <i class="ti ti-plus me-1"></i>تسجيل دفعة
-        </button>
-      </div>
-      {% endif %}
-    </div>
-    {% if record['payments'] %}
-    <div class="table-responsive">
-      <table class="table table-vcenter card-table table-hover">
-        <thead>
-          <tr>
-            <th class="w-1">#</th>
-            <th>المبلغ</th>
-            <th>التاريخ</th>
-            <th>ملاحظات</th>
-            <th class="w-1"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for payment in record['payments'] | sort(attribute='id', reverse=True) %}
-          <tr>
-            <td><span class="badge bg-secondary-lt">{{ payment['id'] }}</span></td>
-            <td class="text-nowrap fw-semibold"><span dir="ltr">{{ payment['payment'] | money.comma }}$</span></td>
-            <td><div class="text-secondary small"><i class="ti ti-calendar me-1"></i>{{ payment['payment_date'] }}</div></td>
-            <td class="text-secondary text-truncate" style="max-width: 180px;" title="{{ payment['notes'] or '' }}">
-              {{ payment['notes'] or '—' }}
-            </td>
-            <td class="text-nowrap">
-              <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
-                data-bs-target="#deletePaymentModal"
-                data-action="{{ pbase }}/results/{{ record['id'] }}/payments/{{ payment['id'] }}/delete"
-                data-label="{{ payment['payment'] | money.comma }}$"
-                onclick="openDeletePayment(this)">
-                <i class="ti ti-trash"></i>
-              </button>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="empty py-4">
-      <p class="empty-title">لم تُسجّل دفعات بعد</p>
-      <p class="empty-subtitle text-secondary">اضغط "تسجيل دفعة" لإضافة أول دفعة.</p>
+</div>
+{% else %}
+<!-- Payments -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">
+      <i class="ti ti-list-details me-1"></i>دفعات البيع ({{ record['payments'] | length }})
+      {% if record['payment_remaining'] == 0 %}<span class="badge bg-green-lt text-green ms-2">مكتمل التحصيل</span>{%
+      endif %}
+    </h3>
+    {% if record['payment_remaining'] > 0 %}
+    <div class="card-actions">
+      <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal" onclick="openPayment()">
+        <i class="ti ti-plus me-1"></i>تسجيل دفعة
+      </button>
     </div>
     {% endif %}
   </div>
+  {% if record['payments'] %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover">
+      <thead>
+        <tr>
+          <th class="w-1">#</th>
+          <th>المبلغ</th>
+          <th>التاريخ</th>
+          <th>ملاحظات</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for payment in record['payments'] | sort(attribute='id', reverse=True) %}
+        <tr>
+          <td><span class="badge bg-secondary-lt">{{ payment['id'] }}</span></td>
+          <td class="text-nowrap fw-semibold"><span dir="ltr">{{ payment['payment'] | money.comma }}$</span></td>
+          <td>
+            <div class="text-secondary small"><i class="ti ti-calendar me-1"></i>{{ payment['payment_date'] }}</div>
+          </td>
+          <td class="text-secondary text-truncate" style="max-width: 180px;" title="{{ payment['notes'] or '' }}">
+            {{ payment['notes'] or '—' }}
+          </td>
+          <td class="text-nowrap">
+            {% set paid_until = record['payments'] | selectattr('id', 'le', payment['id']) | sum(attribute='payment') %}
+            {% set remaining_after = record['sell_price'] - paid_until %}
+            {% set pay = {
+            "code": "prj-%d-%d" % (project['id'], payment['id']),
+            "title": "إيصال دفعة مشروع",
+            "date": payment['payment_date'],
+            "amount": (payment['payment'] | money.comma) ~ "$",
+            "filename": "إيصال - " ~ project['name'] ~ " - " ~ (record['buyer_name'] or "") ~ " - " ~ payment['id'],
+            "fields": [
+            {"label": "المشروع", "value": project['name']},
+            {"label": "العقار", "value": record['description']},
+            {"label": "اسم المشتري", "value": record['buyer_name'] or "—"},
+            {"label": "قيمة البيع", "value": (record['sell_price'] | money.comma) ~ "$"},
+            {"label": "ملاحظات", "value": payment['notes'] or "—", "wide": true}
+            ]
+            } %}
+            <button type="button" class="btn btn-icon btn-ghost-secondary fs-2" title="إيصال"
+              data-payment='{{ pay | tojson | forceescape }}'>
+              <i class="ti ti-printer"></i>
+            </button>
+            <button class="btn btn-icon btn-ghost-danger fs-2" title="حذف" data-bs-toggle="modal"
+              data-bs-target="#deletePaymentModal"
+              data-action="{{ pbase }}/results/{{ record['id'] }}/payments/{{ payment['id'] }}/delete"
+              data-label="{{ payment['payment'] | money.comma }}$" onclick="openDeletePayment(this)">
+              <i class="ti ti-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty py-4">
+    <p class="empty-title">لم تُسجّل دفعات بعد</p>
+    <p class="empty-subtitle text-secondary">اضغط "تسجيل دفعة" لإضافة أول دفعة.</p>
+  </div>
   {% endif %}
+</div>
+{% endif %}
 {% endif %}
 
 
@@ -216,8 +264,8 @@
           <div class="col-md-6">
             <label class="form-label required">سعر البيع</label>
             <div class="input-group">
-              <input type="number" name="sell_price" class="form-control" dir="ltr" inputmode="decimal"
-                min="0.01" step="0.01" required>
+              <input type="number" name="sell_price" class="form-control" dir="ltr" inputmode="decimal" min="0.01"
+                step="0.01" required>
               <span class="input-group-text">$</span>
             </div>
           </div>
@@ -240,7 +288,8 @@
 <!-- ===== Payment modal ===== -->
 <div class="modal modal-blur fade" id="paymentModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <form method="post" id="paymentForm" action="{{ pbase }}/results/{{ record['id'] }}/payments/add" class="modal-content">
+    <form method="post" id="paymentForm" action="{{ pbase }}/results/{{ record['id'] }}/payments/add"
+      class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title"><i class="ti ti-cash me-1"></i>تسجيل دفعة</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -255,8 +304,8 @@
           <div class="col-md-6">
             <label class="form-label required">قيمة الدفعة</label>
             <div class="input-group">
-              <input type="number" name="payment" class="form-control" dir="ltr" inputmode="decimal"
-                min="0.01" step="0.01" max="{{ record['payment_remaining'] | money }}" required>
+              <input type="number" name="payment" class="form-control" dir="ltr" inputmode="decimal" min="0.01"
+                step="0.01" max="{{ record['payment_remaining'] | money }}" required>
               <span class="input-group-text">$</span>
             </div>
           </div>
@@ -282,7 +331,8 @@
 <!-- ===== Delete record modal ===== -->
 <div class="modal modal-blur fade" id="recordDeleteModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-sm modal-dialog-centered">
-    <form method="post" action="{{ pbase }}/records/{{ section['kind'] }}/{{ record['id'] }}/delete" class="modal-content">
+    <form method="post" action="{{ pbase }}/records/{{ section['kind'] }}/{{ record['id'] }}/delete"
+      class="modal-content">
       <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
       <div class="modal-status bg-danger"></div>
       <div class="modal-body text-center py-4">
@@ -294,10 +344,13 @@
         </div>
       </div>
       <div class="modal-footer">
-        <div class="w-100"><div class="row">
-          <div class="col"><button type="button" class="btn w-100" data-bs-dismiss="modal">إلغاء</button></div>
-          <div class="col"><button type="submit" class="btn btn-danger w-100"><i class="ti ti-trash me-1"></i>حذف</button></div>
-        </div></div>
+        <div class="w-100">
+          <div class="row">
+            <div class="col"><button type="button" class="btn w-100" data-bs-dismiss="modal">إلغاء</button></div>
+            <div class="col"><button type="submit" class="btn btn-danger w-100"><i
+                  class="ti ti-trash me-1"></i>حذف</button></div>
+          </div>
+        </div>
       </div>
     </form>
   </div>
@@ -315,10 +368,13 @@
         <div class="text-secondary" id="deletePaymentMessage"></div>
       </div>
       <div class="modal-footer">
-        <div class="w-100"><div class="row">
-          <div class="col"><button type="button" class="btn w-100" data-bs-dismiss="modal">إلغاء</button></div>
-          <div class="col"><button type="submit" class="btn btn-danger w-100"><i class="ti ti-trash me-1"></i>حذف</button></div>
-        </div></div>
+        <div class="w-100">
+          <div class="row">
+            <div class="col"><button type="button" class="btn w-100" data-bs-dismiss="modal">إلغاء</button></div>
+            <div class="col"><button type="submit" class="btn btn-danger w-100"><i
+                  class="ti ti-trash me-1"></i>حذف</button></div>
+          </div>
+        </div>
       </div>
     </form>
   </div>

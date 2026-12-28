@@ -23,7 +23,7 @@ def get_conn():
 def app_config(app_options):
   with get_conn() as conn:
     cur = conn.cursor()
-    cur.execute('INSERT INTO app_options (trader_name, starting_base) VALUES (?,?)', (app_options['trader_name'], money_to_db(app_options['starting_base'])))
+    cur.execute('INSERT INTO app_options (trader_name, starting_base, phone_number) VALUES (?,?,?)', (app_options['trader_name'], money_to_db(app_options['starting_base']), app_options['phone_number']))
 
 # Truck
 def post_truck_config(truck):

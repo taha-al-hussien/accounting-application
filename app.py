@@ -1,5 +1,5 @@
-import sys, os
-from flask import Flask, render_template, request, redirect, flash, abort
+import sys, os, re
+from flask import Flask, render_template, request, redirect, flash, abort, jsonify
 from dicts import *
 from db_write import *
 from classes import *
@@ -18,7 +18,7 @@ def resource_path(p):
 
 app = Flask(__name__, template_folder=resource_path('templates'), static_folder=resource_path('static'))
 app.secret_key = "wooooooohoooooo"
-app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 60
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 1440
 
 # Context
 @app.context_processor
@@ -52,8 +52,8 @@ def config_app():
   except (ValueError, TypeError, KeyError):
     flash(json.dumps({"msg": "خطأ: قيمة رأس المال الابتدائي غير صحيحة"}), "error")
     return redirect("/")
-  if not args.get('trader_name', '').strip():
-    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون اسم التاجر فارغا"}), "error")
+  if not (args.get('trader_name', '').strip() and args.get('phone_number', '').strip()):
+    flash(json.dumps({"msg": "خطأ: لا يمكن أن يكون اسم التاجر أو الرقم فارغا"}), "error")
     return redirect("/")
   if get_app_options():
     flash(json.dumps({"msg": "خطأ: تمت اضافة إعدادات التطبيق مسبقا"}), "error")
@@ -1406,6 +1406,61 @@ def receipt(kind, record_id):
     abort(404)
   return render_template(template, r=data)
 
+# ---- Receipt check (used by the "فحص الوصل" popup) ----
+# add to the imports at the top of app.py:   import re   and   jsonify  (from flask import ... jsonify)
+
+@app.route("/api/receipt/<code>")
+def api_receipt(code):
+  def _money_text(cents):
+    return f"{cents / 100:,.2f}$"
+  m = re.fullmatch(r"(pro|prj)-(\d+)-(\d+)", code.strip().lower())
+  if not m:
+    return jsonify(ok=False, error="صيغة الرمز غير صحيحة، مثال: pro-1-23 أو prj-3-7")
+  kind, owner_id, payment_id = m.group(1), int(m.group(2)), int(m.group(3))
+  not_found = jsonify(ok=False, error="لا يوجد وصل بهذا الرمز")
+
+  if kind == "pro":                       # property payment
+    payment = get_property_sell_payment_by_id(payment_id)
+    prop = get_property(owner_id)
+    if not payment or not prop or payment['property_id'] != owner_id:
+      return not_found
+    fields = [
+      {"label": "العقار", "value": prop.get('description') or "—"},
+      {"label": "اسم المشتري", "value": prop.get('buyer_name') or "—"},
+    ]
+    if prop.get('sell_price') is not None:
+      fields.append({"label": "قيمة البيع", "value": _money_text(prop['sell_price'])})
+    fields.append({"label": "ملاحظات", "value": payment.get('notes') or "—"})
+    return jsonify(
+      ok=True, kind=kind, code=f"pro-{owner_id}-{payment_id}",
+      title="إيصال دفعة عقار", date=payment['payment_date'],
+      amount=_money_text(payment['payment']), fields=fields,
+      url=f"/property/{owner_id}/info", open_label="فتح العقار",
+    )
+
+  # project result payment
+  payment = get_project_result_payments_by_id(payment_id)
+  if not payment:
+    return not_found
+  result = get_project_result_by_id(payment['project_result_id'])
+  project = get_project(owner_id)
+  if not result or not project or result['project_id'] != owner_id:
+    return not_found
+  fields = [
+    {"label": "المشروع", "value": project['name']},
+    {"label": "النتيجة", "value": result.get('description') or "—"},
+    {"label": "اسم المشتري", "value": result.get('buyer_name') or "—"},
+  ]
+  if result.get('sell_price') is not None:
+    fields.append({"label": "قيمة البيع", "value": _money_text(result['sell_price'])})
+  fields.append({"label": "ملاحظات", "value": payment.get('notes') or "—"})
+  return jsonify(
+    ok=True, kind=kind, code=f"prj-{owner_id}-{payment_id}",
+    title="إيصال دفعة مشروع", date=payment['payment_date'],
+    amount=_money_text(payment['payment']), fields=fields,
+    url=f"/projects/{owner_id}/records/result/{result['id']}/info", open_label="فتح المشروع",
+  )
+
 if __name__ == '__main__':
   if getattr(sys, "frozen", False):
     # packaged program: server in the background + tray icon
@@ -1430,4 +1485,4 @@ if __name__ == '__main__':
     ).run()
   else:
     # normal development run
-    app.run(host='127.0.0.1', port=5005, debug=True)
+    app.run(host='127.0.0.1', port=5005)

@@ -1,0 +1,220 @@
+{# ============================================================
+   Receipt checker: popup with a code box + camera QR scanner
+   Put this file in templates/ and add it to layout.html, next to the print include
+   (inside {% if app["content"] %}):
+       <script src="/static/js/jsQR.js"></script>
+       {% include "receipt_scan.html" %}
+   The header button only needs:  data-bs-toggle="modal" data-bs-target="#scanModal"
+   ============================================================ #}
+
+<div class="modal modal-blur fade" id="scanModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="ti ti-qrcode me-1"></i>فحص الوصل</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- 1) type the code or scan it -->
+        <div id="scanInputView">
+          <label class="form-label" for="scanCode">الرمز المكتوب على الوصل</label>
+          <div class="input-group" dir="ltr">
+            <input type="text" id="scanCode" class="form-control" placeholder="pro-1-23" autocomplete="off"
+              spellcheck="false">
+            <button type="button" class="btn btn-primary" id="scanCheck">
+              <i class="ti ti-search me-1"></i>تحقق
+            </button>
+          </div>
+
+          <div class="text-center text-secondary my-3">أو</div>
+
+          <button type="button" class="btn btn-outline-primary w-100" id="scanCamBtn">
+            <i class="ti ti-camera me-1"></i>فتح الكاميرا ومسح الرمز
+          </button>
+
+          <div id="scanCamBox" class="mt-3 d-none">
+            <div class="ratio ratio-4x3 bg-black rounded overflow-hidden">
+              <video id="scanVideo" playsinline muted style="object-fit: cover;"></video>
+            </div>
+            <div class="text-secondary small text-center mt-2" id="scanHint">وجّه الكاميرا نحو رمز QR على الوصل…</div>
+          </div>
+
+          <div id="scanMsg" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+        </div>
+
+        <!-- 2) the receipt details -->
+        <div id="scanResultView" class="d-none">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <span class="avatar avatar-lg bg-green-lt"><i class="ti ti-circle-check fs-1"></i></span>
+            <div>
+              <div class="text-green fw-semibold">وصل صحيح</div>
+              <h3 class="mb-0" id="scanTitle"></h3>
+              <div class="text-secondary small" dir="ltr" id="scanMeta"></div>
+            </div>
+          </div>
+          <div class="border rounded p-3 mb-3 text-center">
+            <div class="text-secondary small">المبلغ</div>
+            <div class="h2 mb-0" dir="ltr" id="scanAmount"></div>
+          </div>
+          <div class="list-group list-group-flush" id="scanFields"></div>
+        </div>
+
+        <canvas id="scanCanvas" class="d-none"></canvas>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">إغلاق</button>
+        <button type="button" class="btn btn-outline-primary d-none" id="scanAgain">
+          <i class="ti ti-scan me-1"></i>فحص وصل آخر
+        </button>
+        <a href="#" class="btn btn-primary d-none" id="scanOpen"></a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const $ = id => document.getElementById(id);
+    const modalEl = $('scanModal');
+    if (!modalEl) return;
+
+    const codeInput = $('scanCode'), checkBtn = $('scanCheck'), camBtn = $('scanCamBtn');
+    const camBox = $('scanCamBox'), video = $('scanVideo'), hint = $('scanHint'), msg = $('scanMsg');
+    const canvas = $('scanCanvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const inputView = $('scanInputView'), resultView = $('scanResultView');
+    const againBtn = $('scanAgain'), openBtn = $('scanOpen');
+
+    const CODE_RE = /^(pro|prj)-\d+-\d+$/i;
+    const HINT = 'وجّه الكاميرا نحو رمز QR على الوصل…';
+    let stream = null, scanning = false, timer = null;
+
+    function showMsg(text) { msg.textContent = text; msg.classList.remove('d-none'); }
+    function hideMsg() { msg.classList.add('d-none'); }
+
+    function stopCamera() {
+      scanning = false;
+      clearTimeout(timer);
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      video.srcObject = null;
+      camBox.classList.add('d-none');
+      camBtn.classList.remove('d-none');
+    }
+
+    async function startCamera() {
+      hideMsg();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showMsg('الكاميرا غير متاحة: افتح البرنامج من العنوان 127.0.0.1 أو localhost، أو استخدم متصفحاً حديثاً.');
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false
+        });
+      } catch (e) {
+        if (e.name === 'NotAllowedError') showMsg('لم يتم السماح باستخدام الكاميرا. اسمح بها من أيقونة القفل بجانب عنوان الصفحة ثم أعد المحاولة.');
+        else if (e.name === 'NotFoundError') showMsg('لا توجد كاميرا متصلة بهذا الجهاز.');
+        else showMsg('تعذر فتح الكاميرا (قد تكون مستخدمة من برنامج آخر).');
+        return;
+      }
+      video.srcObject = stream;
+      try { await video.play(); } catch (e) { /* ignore */ }
+      camBtn.classList.add('d-none');
+      camBox.classList.remove('d-none');
+      hint.textContent = HINT;
+      scanning = true;
+      tick();
+    }
+
+    function tick() {
+      if (!scanning) return;
+      if (video.readyState >= 2 && video.videoWidth) {
+        const w = Math.min(640, video.videoWidth);
+        const h = Math.round(video.videoHeight * w / video.videoWidth);
+        canvas.width = w; canvas.height = h;
+        ctx.drawImage(video, 0, 0, w, h);
+        const img = ctx.getImageData(0, 0, w, h);
+        const res = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+        if (res && res.data) {
+          const text = res.data.trim();
+          if (CODE_RE.test(text)) {
+            scanning = false;
+            codeInput.value = text;
+            check(text, true);
+            return;
+          }
+          hint.textContent = 'هذا الرمز ليس وصلاً من هذا البرنامج';
+        }
+      }
+      timer = setTimeout(tick, 150);
+    }
+
+    async function check(code, fromCamera) {
+      hideMsg();
+      code = (code || '').trim();
+      if (!CODE_RE.test(code)) { showMsg('صيغة الرمز غير صحيحة، مثال: pro-1-23 أو prj-3-7'); return; }
+      checkBtn.disabled = true;
+      let data;
+      try {
+        const r = await fetch('/api/receipt/' + encodeURIComponent(code), { headers: { 'Accept': 'application/json' } });
+        data = await r.json();
+      } catch (e) {
+        data = { ok: false, error: 'تعذر الاتصال بالبرنامج' };
+      }
+      checkBtn.disabled = false;
+
+      if (!data.ok) {
+        showMsg(data.error || 'الوصل غير موجود');
+        if (fromCamera && stream) {            // keep the camera open and try again
+          hint.textContent = HINT;
+          scanning = true; timer = setTimeout(tick, 1500);
+        }
+        return;
+      }
+      stopCamera();
+      showResult(data);
+    }
+
+    function showResult(d) {
+      $('scanTitle').textContent = d.title;
+      $('scanMeta').textContent = d.code + (d.date ? '  ·  ' + d.date : '');
+      $('scanAmount').textContent = d.amount;
+      const list = $('scanFields');
+      list.replaceChildren();
+      (d.fields || []).forEach(f => {
+        const row = document.createElement('div');
+        row.className = 'list-group-item d-flex justify-content-between gap-3 px-0';
+        const a = document.createElement('span'); a.className = 'text-secondary'; a.textContent = f.label;
+        const b = document.createElement('span'); b.className = 'text-end fw-medium'; b.textContent = f.value;
+        row.append(a, b);
+        list.append(row);
+      });
+      openBtn.textContent = d.open_label;
+      openBtn.href = d.url;
+      openBtn.classList.remove('d-none');
+      againBtn.classList.remove('d-none');
+      inputView.classList.add('d-none');
+      resultView.classList.remove('d-none');
+    }
+
+    function reset() {
+      stopCamera();
+      hideMsg();
+      codeInput.value = '';
+      resultView.classList.add('d-none');
+      inputView.classList.remove('d-none');
+      againBtn.classList.add('d-none');
+      openBtn.classList.add('d-none');
+    }
+
+    checkBtn.addEventListener('click', () => check(codeInput.value, false));
+    codeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(codeInput.value, false); } });
+    camBtn.addEventListener('click', startCamera);
+    againBtn.addEventListener('click', reset);
+    modalEl.addEventListener('show.bs.modal', reset);
+    modalEl.addEventListener('shown.bs.modal', () => codeInput.focus());
+    modalEl.addEventListener('hidden.bs.modal', stopCamera);   // always release the camera
+  })();
+</script>

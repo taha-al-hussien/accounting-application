@@ -433,6 +433,7 @@ class App(Properties, Customers, Crop):
     if self.app_options:
       content = {
         "company_name": 'شركة ' + self.app_options["trader_name"] + ' للتجارة',
+        "phone_number": self.app_options["phone_number"],
         "starting_base": self.app_options["starting_base"],
         "sections": {
           "truck": get_truck_dict(),

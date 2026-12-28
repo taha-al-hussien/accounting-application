@@ -10,23 +10,23 @@
 </script>
 
 {% macro stat(label, cents, icon, color, tone='') %}
-  <div class="col">
-    <div class="card card-sm h-100">
-      <div class="card-body py-2">
-        <div class="d-flex align-items-center gap-2">
-          <span class="avatar avatar-sm bg-{{ color }}-lt flex-shrink-0"><i class="ti ti-{{ icon }}"></i></span>
-          <div class="min-w-0">
-            <div class="text-secondary small text-truncate">{{ label }}</div>
-            <div class="h3 mb-0 text-truncate {{ tone }}"><bdi dir="ltr">{{ cents | money.comma }}$</bdi></div>
-          </div>
+<div class="col">
+  <div class="card card-sm h-100">
+    <div class="card-body py-2">
+      <div class="d-flex align-items-center gap-2">
+        <span class="avatar avatar-sm bg-{{ color }}-lt flex-shrink-0"><i class="ti ti-{{ icon }}"></i></span>
+        <div class="min-w-0">
+          <div class="text-secondary small text-truncate">{{ label }}</div>
+          <div class="h3 mb-0 text-truncate {{ tone }}"><bdi dir="ltr">{{ cents | money.comma }}$</bdi></div>
         </div>
       </div>
     </div>
   </div>
+</div>
 {% endmacro %}
 
 <div class="page-wrapper">
-{% if app["content"] %}
+  {% if app["content"] %}
   {% set profit_tone = 'text-green' if app['total_profit'] >= 0 else 'text-red' %}
   {% set balance = app['total_frozen_money'] + app['total_profit'] %}
 
@@ -48,13 +48,20 @@
 
         <!-- Actions -->
         <div class="col-auto order-xxl-3 d-flex align-items-center gap-2">
-          <button type="button" class="badge bg-blue-lt fs-4 px-3 py-2 border-0"
-            title="الزكاة">
-            <i class="ti ti-heart-handshake me-1"></i>
-            <span class="d-none d-sm-inline">الزكاة</span>
-          </button>
-          <button type="button" class="btn btn-icon btn-ghost-secondary" id="themeToggle"
-            aria-label="تبديل الوضع" title="تبديل الوضع">
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <button type="button" class="badge bg-blue-lt fs-4 px-3 py-2 border-0" title="الزكاة">
+              <i class="ti ti-heart-handshake me-1"></i>
+              <span class="d-none d-sm-inline">الزكاة</span>
+            </button>
+            <button type="button" class="badge bg-blue-lt fs-4 px-3 py-2 border-0" title="فحص الوصل"
+              data-bs-toggle="modal" data-bs-target="#scanModal">
+              <i class="ti ti-camera me-1"></i>
+              <span class="d-none d-sm-inline">فحص الوصل</span>
+            </button>
+
+          </div>
+          <button type="button" class="btn btn-icon btn-ghost-secondary" id="themeToggle" aria-label="تبديل الوضع"
+            title="تبديل الوضع">
             <i class="ti ti-moon to-dark"></i>
             <i class="ti ti-sun to-light"></i>
           </button>
@@ -66,8 +73,10 @@
             {{ stat('رأس المال الابتدائي', app['content']['starting_base'], 'coin', 'blue') }}
             {{ stat('الأرباح', app['total_profit'], 'trending-up', 'green', profit_tone) }}
             {{ stat('الرصيد المعلق', app['total_frozen_money'] , 'wallet', 'purple') }}
-            {{ stat('الصندوق', app['content']['starting_base'] + app['total_profit'] - app['total_frozen_money'] , 'wallet', 'purple') }}
-            {{ stat('إجمالي رأس المال', app['content']['starting_base'] + app['total_profit'] , 'wallet', 'purple', profit_tone) }}
+            {{ stat('الصندوق', app['content']['starting_base'] + app['total_profit'] - app['total_frozen_money'] ,
+            'wallet', 'purple') }}
+            {{ stat('إجمالي رأس المال', app['content']['starting_base'] + app['total_profit'] , 'wallet', 'purple',
+            profit_tone) }}
           </div>
         </div>
 
@@ -82,7 +91,7 @@
     </div>
   </main>
 
-{% else %}
+  {% else %}
   <!-- App not set up yet -->
   <main class="page-body">
     <div class="container-xl">
@@ -100,8 +109,13 @@
                 </div>
                 <div>
                   <label class="form-label" for="starting_base">رأس المال الابتدائي ($)</label>
-                  <input type="number" id="starting_base" name="starting_base" class="form-control"
-                    step="0.01" min="0.01" inputmode="decimal" required>
+                  <input type="number" id="starting_base" name="starting_base" class="form-control" step="0.01"
+                    min="0.01" inputmode="decimal" required>
+                </div>
+                <div>
+                  <label class="form-label" for="phone">رقم الهاتف (مع رمز الدولة)</label>
+                  <input type="tel" id="phone" name="phone_number" class="form-control" dir="ltr" inputmode="tel"
+                    autocomplete="tel" placeholder="+963944123456" pattern="\+?[0-9 ]{8,16}" required>
                 </div>
                 <button class="btn btn-primary w-100">
                   <i class="ti ti-device-floppy me-1"></i>حفظ
@@ -113,14 +127,16 @@
       </div>
     </div>
   </main>
-{% endif %}
+  {% endif %}
 </div>
 
 <!-- Flash notifications -->
 <div class="flash-container" id="flashContainer" aria-live="polite"></div>
 
 <style>
-  .min-w-0 { min-width: 0; }
+  .min-w-0 {
+    min-width: 0;
+  }
 
   .app-header {
     background: var(--tblr-bg-surface);
@@ -129,14 +145,29 @@
 
   /* Sticky only on large screens; on phones the header is too tall to pin */
   @media (min-width: 992px) {
-    .app-header { position: sticky; top: 0; z-index: 1020; }
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
   }
 
-  .card-hover { transition: transform .15s ease, box-shadow .15s ease; }
-  .card-hover:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1.25rem rgba(0, 0, 0, .1); }
+  .card-hover {
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
 
-  [data-bs-theme="dark"] .to-dark { display: none; }
-  :root:not([data-bs-theme="dark"]) .to-light { display: none; }
+  .card-hover:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 .5rem 1.25rem rgba(0, 0, 0, .1);
+  }
+
+  [data-bs-theme="dark"] .to-dark {
+    display: none;
+  }
+
+  :root:not([data-bs-theme="dark"]) .to-light {
+    display: none;
+  }
 
   /* Toasts: centered, work in RTL and LTR, follow the dark theme */
   .flash-container {
@@ -163,7 +194,12 @@
     animation: flashin .35s ease;
   }
 
-  .flash-toast .flash-body { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+  .flash-toast .flash-body {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
 
   .flash-toast .flash-icon {
     flex: none;
@@ -178,15 +214,51 @@
     background: color-mix(in srgb, var(--c) 14%, var(--tblr-bg-surface, #fff));
   }
 
-  .flash-toast .flash-title { font-weight: 700; color: var(--c); line-height: 1.2; }
-  .flash-toast .flash-msg { color: var(--tblr-secondary-color, #6b7280); font-size: .95rem; }
-  .flash-toast .flash-bar { height: 4px; background: var(--c); animation: flashbar 5s linear forwards; }
+  .flash-toast .flash-title {
+    font-weight: 700;
+    color: var(--c);
+    line-height: 1.2;
+  }
 
-  @keyframes flashbar { from { width: 100%; } to { width: 0; } }
-  @keyframes flashin { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .flash-toast .flash-msg {
+    color: var(--tblr-secondary-color, #6b7280);
+    font-size: .95rem;
+  }
+
+  .flash-toast .flash-bar {
+    height: 4px;
+    background: var(--c);
+    animation: flashbar 5s linear forwards;
+  }
+
+  @keyframes flashbar {
+    from {
+      width: 100%;
+    }
+
+    to {
+      width: 0;
+    }
+  }
+
+  @keyframes flashin {
+    from {
+      transform: translateY(-20px);
+      opacity: 0;
+    }
+
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    .flash-toast, .flash-toast .flash-bar { animation: none; }
+
+    .flash-toast,
+    .flash-toast .flash-bar {
+      animation: none;
+    }
   }
 </style>
 
@@ -204,40 +276,48 @@
     }
 
     // Flash messages
-    var messages = {{ get_flashed_messages(with_categories=true) | tojson }};
-    var types = {
-      error:   { color: '#d63939', icon: 'alert-circle',   title: 'خطأ' },
-      success: { color: '#2fb344', icon: 'circle-check',   title: 'تمت العملية' },
-      warning: { color: '#f59f00', icon: 'alert-triangle', title: 'تنبيه' },
-      info:    { color: '#4299e1', icon: 'info-circle',    title: 'معلومة' }
-    };
-    var box = document.getElementById('flashContainer');
+    var messages = {{ get_flashed_messages(with_categories = true) | tojson
+  }};
+  var types = {
+    error: { color: '#d63939', icon: 'alert-circle', title: 'خطأ' },
+    success: { color: '#2fb344', icon: 'circle-check', title: 'تمت العملية' },
+    warning: { color: '#f59f00', icon: 'alert-triangle', title: 'تنبيه' },
+    info: { color: '#4299e1', icon: 'info-circle', title: 'معلومة' }
+  };
+  var box = document.getElementById('flashContainer');
 
-    messages.forEach(function (m) {
-      var t = types[m[0]] || types.info;
-      var text = m[1];
-      try { text = JSON.parse(m[1]).msg || m[1]; } catch (e) { }
-      text = text.replace(/^خطأ:\s*/, '');   // the title already says it is an error
+  messages.forEach(function (m) {
+    var t = types[m[0]] || types.info;
+    var text = m[1];
+    try { text = JSON.parse(m[1]).msg || m[1]; } catch (e) { }
+    text = text.replace(/^خطأ:\s*/, '');   // the title already says it is an error
 
-      var el = document.createElement('div');
-      el.className = 'flash-toast';
-      el.setAttribute('role', 'alert');
-      el.style.setProperty('--c', t.color);
-      el.innerHTML =
-        '<div class="flash-body">' +
-        '<div class="flash-icon"><i class="ti ti-' + t.icon + '"></i></div>' +
-        '<div class="flex-fill"><div class="flash-title"></div><div class="flash-msg"></div></div>' +
-        '<button type="button" class="btn-close" aria-label="إغلاق"></button>' +
-        '</div><div class="flash-bar"></div>';
-      el.querySelector('.flash-title').textContent = t.title;
-      el.querySelector('.flash-msg').textContent = text;
+    var el = document.createElement('div');
+    el.className = 'flash-toast';
+    el.setAttribute('role', 'alert');
+    el.style.setProperty('--c', t.color);
+    el.innerHTML =
+      '<div class="flash-body">' +
+      '<div class="flash-icon"><i class="ti ti-' + t.icon + '"></i></div>' +
+      '<div class="flex-fill"><div class="flash-title"></div><div class="flash-msg"></div></div>' +
+      '<button type="button" class="btn-close" aria-label="إغلاق"></button>' +
+      '</div><div class="flash-bar"></div>';
+    el.querySelector('.flash-title').textContent = t.title;
+    el.querySelector('.flash-msg').textContent = text;
 
-      box.appendChild(el);
-      var close = function () { el.remove(); };
-      setTimeout(close, 5000);
-      el.querySelector('.btn-close').addEventListener('click', close);
-    });
-  })();
+    box.appendChild(el);
+    var close = function () { el.remove(); };
+    setTimeout(close, 5000);
+    el.querySelector('.btn-close').addEventListener('click', close);
+  });
+  }) ();
 </script>
+{% if app["content"] %}
+<script src="/static/js/qrcode.js"></script>
+<script src="/static/js/jsQR.js"></script>
+{% include "receipt_print.html" %}
+{% include "receipt_scan.html" %}
+{% endif %}
+{% include "receipt_print.html" %}
 
 {% endblock %}
